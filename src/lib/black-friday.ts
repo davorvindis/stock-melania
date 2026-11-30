@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import type { Profile } from "./auth";
+import { can, type Profile } from "./auth";
 
 // Campañas de descuentos (Black Friday, etc.): resumen de lo vendido en Wix
 // (web, Store por el POS y mayoristas) durante los días de la campaña, contra el
@@ -8,13 +8,14 @@ import type { Profile } from "./auth";
 // Los productos en promo se detectan solos: la línea del pedido se cobró por
 // debajo del precio de lista que tiene Wix (fullPrice > price).
 
-export type Campania = { slug: string; nombre: string; desde: string; hasta: string; semanasBase: number };
+// tarjetaHasta: último día que se ve la tarjeta en el Dashboard (si no, 3 días después de terminar)
+export type Campania = { slug: string; nombre: string; desde: string; hasta: string; semanasBase: number; tarjetaHasta?: string };
 
 export const CAMPANIAS: Campania[] = [
-  { slug: "black-friday-2026", nombre: "Black Friday", desde: "2026-11-27", hasta: "2026-11-29", semanasBase: 4 },
+  { slug: "black-friday-2026", nombre: "Black Friday", desde: "2026-11-27", hasta: "2026-11-29", semanasBase: 4, tarjetaHasta: "2026-12-04" },
 ];
 
-// la tarjeta del Dashboard se ve desde el primer día hasta 3 días después de terminar
+// la tarjeta del Dashboard se ve desde el primer día hasta 3 días después de terminar (o hasta tarjetaHasta)
 const DIAS_TARJETA_DESPUES = 3;
 
 export const hoyAR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
@@ -26,7 +27,7 @@ function sumarDias(fecha: string, n: number): string {
 }
 
 export function campaniaEnDashboard(hoy = hoyAR()): Campania | null {
-  return CAMPANIAS.find((c) => hoy >= c.desde && hoy <= sumarDias(c.hasta, DIAS_TARJETA_DESPUES)) ?? null;
+  return CAMPANIAS.find((c) => hoy >= c.desde && hoy <= (c.tarjetaHasta ?? sumarDias(c.hasta, DIAS_TARJETA_DESPUES))) ?? null;
 }
 
 export function ultimaCampania(hoy = hoyAR()): Campania | null {
@@ -37,6 +38,11 @@ export function ultimaCampania(hoy = hoyAR()): Campania | null {
 // la pestaña Costos habilitada a mano (Joel y Mel)
 export function veMontosCampania(u: Profile): boolean {
   return u.role === "ADMIN" && u.permissions?.costos === true;
+}
+
+// descargar el resumen en PDF: administradores y gerentes con Ventas (Joel, Mel, Yura)
+export function descargaPdfCampania(u: Profile): boolean {
+  return (u.role === "ADMIN" || u.role === "MANAGER") && can(u, "ventas");
 }
 
 export type Canal = "WEB" | "STORE" | "MAYORISTA";

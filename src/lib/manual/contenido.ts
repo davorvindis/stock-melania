@@ -351,7 +351,7 @@ export const MANUAL: Capitulo[] = [
         "**Descargar Excel** con lo filtrado. Las ventas revertidas no se cuentan.",
       ]),
       S("Campañas de descuentos (Black Friday)", [
-        P("Mientras dura una campaña (y 3 días después) aparece una tarjeta en el **Dashboard**, y el resumen completo queda en **Ventas → Black Friday**. Se actualiza sola con los pedidos pagados de Wix: no hay que cargar nada."),
+        P("Mientras dura una campaña (y unos días después, para poder revisarla) aparece una tarjeta en el **Dashboard**, y el resumen completo queda en **Ventas → Black Friday**. Se actualiza sola con los pedidos pagados de Wix: no hay que cargar nada."),
         L([
           "Arriba, lo **minorista (web + Store)**, que es a lo que apunta la promo. Los mayoristas figuran aparte porque son pocos pedidos y muy grandes.",
           "Cada número se compara contra **un finde normal**: el promedio de los mismos días de las 4 semanas anteriores. Mientras la campaña está en curso, se compara hasta el mismo día y hora (ej. el viernes a las 13 contra los viernes anteriores hasta las 13).",
@@ -359,6 +359,7 @@ export const MANUAL: Capitulo[] = [
           "Los pedidos que todavía esperan el pago (transferencia) se suman cuando se pagan.",
         ]),
         P("La plata (facturado, descuento dado sobre el precio de lista, costo y **margen** de cada producto en promo) la ven solo Joel y Mel. El margen usa el último costo cargado en **Costos**; si a un producto le falta el costo, se avisa y no entra en el margen.", { s: ["costos"], r: ["ADMIN"] }),
+        P("**Descargar el resumen en PDF:** en **Ventas → Black Friday**, botón **📄 Descargar PDF** (arriba a la derecha). Trae todo el resumen: los totales contra un finde normal, cada día, todos los productos en promo y los que se vendieron sin descuento, con su SKU. Sirve para guardarlo y analizarlo antes de la próxima fecha especial. Lo pueden descargar los administradores y gerentes; la plata figura en el PDF solo si la descarga Joel o Mel.", { s: ["ventas"], r: ["ADMIN", "MANAGER"] }),
       ]),
     ],
   },

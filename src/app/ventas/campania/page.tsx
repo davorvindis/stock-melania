@@ -1,5 +1,5 @@
 import { can, requireSection } from "@/lib/auth";
-import { CANAL_LABEL, getResumenCampania, ultimaCampania, veMontosCampania, type Canal } from "@/lib/black-friday";
+import { CANAL_LABEL, descargaPdfCampania, getResumenCampania, ultimaCampania, veMontosCampania, type Canal } from "@/lib/black-friday";
 import { fmtDateTime, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, PageTitle, th, td } from "@/components/ui";
 import { Versus } from "@/components/campania";
@@ -31,7 +31,17 @@ export default async function CampaniaPage() {
   return (
     <div>
       <PestaniasVentas activa="/ventas/campania" forecast={can(user, "forecast")} />
-      <PageTitle>{c.nombre}</PageTitle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageTitle>{c.nombre}</PageTitle>
+        {descargaPdfCampania(user) && (
+          <a
+            href="/api/campania/pdf"
+            className="mb-4 inline-block rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50"
+          >
+            📄 Descargar PDF
+          </a>
+        )}
+      </div>
       <p className="mb-4 text-sm text-soft">
         Del {fmtFecha(c.desde)} al {fmtFecha(c.hasta)} · {r.estado === "EN_CURSO" ? "en curso" : "terminado"} (actualizado {fmtDateTime(r.actualizado)}) · Pedidos pagados de
         Wix (web, Store por el POS y mayoristas). &quot;Normal&quot; es el promedio de los mismos días de las {c.semanasBase} semanas anteriores

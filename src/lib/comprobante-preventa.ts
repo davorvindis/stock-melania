@@ -23,7 +23,7 @@ const LINEA = rgb(0xed / 255, 0xdb / 255, 0xd8 / 255);
 const FONDO = rgb(0xfd / 255, 0xf6 / 255, 0xf5 / 255);
 
 // las fuentes estándar del PDF solo tienen caracteres latinos: lo demás (emojis, etc.) se saca
-const limpiar = (t: string) =>
+export const limpiar = (t: string) =>
   t
     .normalize("NFC")
     .replace(/[‘’]/g, "'")
@@ -36,7 +36,7 @@ const pesos = (n: number) =>
   "$ " + n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 
 // corta un texto en renglones que entren en el ancho
-function renglones(texto: string, font: PDFFont, size: number, ancho: number): string[] {
+export function renglones(texto: string, font: PDFFont, size: number, ancho: number): string[] {
   const out: string[] = [];
   let actual = "";
   for (const palabra of limpiar(texto).split(" ")) {
