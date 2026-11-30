@@ -3,6 +3,8 @@ import { CANAL_LABEL, descargaPdfCampania, getResumenCampania, ultimaCampania, v
 import { fmtDateTime, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, PageTitle, th, td } from "@/components/ui";
 import { Versus } from "@/components/campania";
+import { BotonPdf } from "@/components/boton-pdf";
+import { nombreArchivoCampania } from "@/lib/pdf-campania";
 import { PestaniasVentas } from "../pestanias";
 
 export const dynamic = "force-dynamic";
@@ -34,12 +36,15 @@ export default async function CampaniaPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{c.nombre}</PageTitle>
         {descargaPdfCampania(user) && (
-          <a
-            href="/api/campania/pdf"
-            className="mb-4 inline-block rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50"
-          >
-            📄 Descargar PDF
-          </a>
+          <div className="mb-4">
+            <BotonPdf
+              href="/api/campania/pdf"
+              nombre={nombreArchivoCampania(r)}
+              className="inline-block rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50 disabled:opacity-60"
+            >
+              📄 Descargar PDF
+            </BotonPdf>
+          </div>
         )}
       </div>
       <p className="mb-4 text-sm text-soft">

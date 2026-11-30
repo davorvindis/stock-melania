@@ -8,6 +8,8 @@ import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { LineasPreventa } from "@/components/lineas-preventa";
+import { BotonPdf } from "@/components/boton-pdf";
+import { nombreArchivoComprobante } from "@/lib/comprobante-preventa";
 
 export const dynamic = "force-dynamic";
 
@@ -294,12 +296,13 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                   )}
                   {p.status !== "CANCELADA" && (
                     <div className="mt-3 space-y-2">
-                      <a
+                      <BotonPdf
                         href={`/api/preventa/${p.id}/comprobante`}
-                        className="inline-block rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50"
+                        nombre={nombreArchivoComprobante(p)}
+                        className="inline-block rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50 disabled:opacity-60"
                       >
                         📄 Descargar comprobante
-                      </a>
+                      </BotonPdf>
                       <details className="rounded-lg open:bg-blush-50/50 open:p-2">
                         <summary className="cursor-pointer text-sm font-medium text-rose-deep">+ Registrar pago</summary>
                         <form action={registrarPagoPreventa} className="mt-2 grid gap-2 sm:grid-cols-4">
