@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "./db";
 import { requireSection } from "./auth";
-import { calcularTotal, getPersonas, type Persona } from "./empleados";
+import { BUCKET_EMPLEADOS, calcularTotal, getDocumentosArca, getPersonas, type Persona, type TipoArca } from "./empleados";
 
 function volverConError(path: string, msg: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
@@ -126,11 +126,10 @@ export async function guardarPersona(formData: FormData) {
     base_amount: base,
     hourly_rate: hora,
     start_date: d.ingreso || null,
-    end_date: d.egreso || null,
     sort_order: d.orden,
     notes: d.notas || null,
-    // con la baja ya pasada deja de aparecer en Faltas y Vacaciones (el historial queda)
-    active: !(d.egreso && d.egreso < hoyAR()),
+    // la baja se maneja con "Dar de baja"; el formulario solo la toca si trae el campo
+    ...(formData.has("egreso") ? { end_date: d.egreso || null, active: !(d.egreso && d.egreso < hoyAR()) } : {}),
   };
   const r = id
     ? await db().from("employees").update(fila).eq("id", id).select("id").single()
@@ -138,7 +137,97 @@ export async function guardarPersona(formData: FormData) {
   if (r.error) volverConError(back, r.error.code === "23505" ? `Ya hay alguien con el nombre corto "${fila.name}": poné otro` : r.error.message);
   await db().from("audit_logs").insert({
     actor: user.alias, action: id ? "employee:update" : "employee:create", entity: "employees", entity_id: r.data.id,
-    detail: { nombre: fila.full_name, empleador: fila.employer, esquema: fila.pay_scheme, ingreso: fila.start_date, egreso: fila.end_date },
+    detail: { nombre: fila.full_name, empleador: fila.employer, esquema: fila.pay_scheme, ingreso: fila.start_date },
   });
   volverOk(back, id ? `${fila.full_name} actualizado` : `${fila.full_name} agregado`);
+}
+
+// ── baja y documentos de ARCA ───────────────────────────────────────
+
+const MAX_ARCHIVO = 4 * 1024 * 1024;
+const TIPOS_ARCHIVO: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+};
+
+// sube el comprobante de ARCA (reemplaza el anterior del mismo tipo); null si no eligió archivo
+async function subirArca(id: string, tipo: TipoArca, archivo: FormDataEntryValue | null, back: string): Promise<string | null> {
+  if (!(archivo instanceof File) || archivo.size === 0) return null;
+  if (archivo.size > MAX_ARCHIVO) volverConError(back, "El archivo no puede superar 4 MB");
+  const ext = TIPOS_ARCHIVO[archivo.type];
+  if (!ext) volverConError(back, "El archivo tiene que ser PDF o imagen (JPG, PNG, HEIC)");
+  const { data: bucket } = await db().storage.getBucket(BUCKET_EMPLEADOS);
+  if (!bucket) await db().storage.createBucket(BUCKET_EMPLEADOS, { public: false });
+  const anterior = (await getDocumentosArca([id])).get(id)?.[tipo];
+  const path = `${id}/ARCA-${tipo}-${new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}.${ext}`;
+  const { error } = await db()
+    .storage.from(BUCKET_EMPLEADOS)
+    .upload(path, Buffer.from(await archivo.arrayBuffer()), { contentType: archivo.type });
+  if (error) volverConError(back, `No se pudo subir el archivo: ${error.message}`);
+  if (anterior) await db().storage.from(BUCKET_EMPLEADOS).remove([anterior.path]);
+  return path;
+}
+
+async function persona(id: string, back: string) {
+  const { data } = await db().from("employees").select("id, name, full_name, start_date, end_date").eq("id", id).maybeSingle();
+  if (!data) volverConError(back, "Empleado inexistente");
+  return data;
+}
+
+export async function subirDocumentoArca(formData: FormData) {
+  const user = await requireSection("empleados");
+  const back = "/empleados/personal";
+  const id = uuid.safeParse(String(formData.get("id") ?? ""));
+  const tipo = String(formData.get("tipo") ?? "");
+  if (!id.success || (tipo !== "ALTA" && tipo !== "BAJA")) volverConError(back, "Datos inválidos");
+  const p = await persona(id.data, back);
+  const path = await subirArca(id.data, tipo, formData.get("archivo"), back);
+  if (!path) volverConError(back, "Elegí el archivo de ARCA");
+  await db().from("audit_logs").insert({
+    actor: user.alias, action: `employee:arca_${tipo.toLowerCase()}`, entity: "employees", entity_id: id.data, detail: { nombre: p.full_name || p.name, path },
+  });
+  volverOk(back, `${tipo === "ALTA" ? "Alta" : "Baja"} de ARCA de ${p.full_name || p.name} guardada`);
+}
+
+// el último día de trabajo: ese mes el mensaje a la contadora avisa la baja y después deja de aparecer
+export async function darDeBaja(formData: FormData) {
+  const user = await requireSection("empleados");
+  const back = "/empleados/personal";
+  const id = uuid.safeParse(String(formData.get("id") ?? ""));
+  if (!id.success) volverConError(back, "Empleado inválido");
+  const ultimo = String(formData.get("ultimo_dia") ?? "");
+  if (!fecha.safeParse(ultimo).success) volverConError(back, "Poné el último día de trabajo");
+  const p = await persona(id.data, back);
+  if (p.start_date && ultimo < p.start_date) volverConError(back, "El último día no puede ser anterior al ingreso");
+  const path = await subirArca(id.data, "BAJA", formData.get("archivo"), back);
+  const { error } = await db()
+    .from("employees")
+    .update({ end_date: ultimo, active: !(ultimo < hoyAR()) })
+    .eq("id", id.data);
+  if (error) volverConError(back, error.message);
+  await db().from("audit_logs").insert({
+    actor: user.alias, action: "employee:baja", entity: "employees", entity_id: id.data,
+    detail: { nombre: p.full_name || p.name, ultimo_dia: ultimo, arca: path },
+  });
+  volverOk(back, `Baja de ${p.full_name || p.name} cargada: último día ${ultimo.slice(8, 10)}/${ultimo.slice(5, 7)}/${ultimo.slice(0, 4)}`);
+}
+
+// por si la baja se cargó por error (los documentos de ARCA quedan)
+export async function deshacerBaja(formData: FormData) {
+  const user = await requireSection("empleados");
+  const back = "/empleados/personal";
+  const id = uuid.safeParse(String(formData.get("id") ?? ""));
+  if (!id.success) volverConError(back, "Empleado inválido");
+  const p = await persona(id.data, back);
+  const { error } = await db().from("employees").update({ end_date: null, active: true }).eq("id", id.data);
+  if (error) volverConError(back, error.message);
+  await db().from("audit_logs").insert({
+    actor: user.alias, action: "employee:baja_undo", entity: "employees", entity_id: id.data,
+    detail: { nombre: p.full_name || p.name, ultimo_dia_anterior: p.end_date },
+  });
+  volverOk(back, `Se deshizo la baja de ${p.full_name || p.name}`);
 }

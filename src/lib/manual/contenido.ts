@@ -492,9 +492,11 @@ export const MANUAL: Capitulo[] = [
       ]),
       S("Altas y bajas", [
         L([
-          "En **Personal** está la ficha de cada persona: empleador, cómo cobra (convenio, monto en mano, básico + comisiones o por hora), monto vigente, ingreso y baja.",
-          "**Alta:** **+ Agregar persona** con su fecha de ingreso. Ese mes el mensaje avisa \"Ingresó el …\".",
-          "**Baja:** en su ficha poné el **último día de trabajo**. Ese mes el mensaje avisa la baja y desde el mes siguiente deja de aparecer (su historial queda).",
+          "En **Personal** está la ficha de cada persona: empleador, cómo cobra (convenio, monto en mano, básico + comisiones o por hora), monto vigente, ingreso, baja y los comprobantes de **ARCA**.",
+          "**Alta:** **+ Agregar persona** con su fecha de ingreso. Ese mes el mensaje avisa \"Ingresó el …\". Después, en su ficha → **Documentos de ARCA** → **Alta de ARCA**, subí el comprobante (PDF o foto).",
+          "**Baja:** tocá la persona → **Dar de baja** → poné el **último día de trabajo** y, si ya lo tenés, el comprobante de **baja de ARCA** (si no, lo subís después en Documentos de ARCA). Ese mes el mensaje a la contadora avisa la baja y desde el mes siguiente deja de aparecer en Novedades, Faltas y Vacaciones (su historial queda). Las personas de baja quedan abajo, en **Dados de baja**.",
+          "Si cargaste una baja por error, en su ficha tocá **Deshacer la baja**.",
+          "En cada tarjeta se ve si falta subir el alta o la baja de ARCA (\"ARCA: alta falta\"). Tocá **Ver alta** / **Ver baja** para abrir el comprobante; con **Reemplazar** subís uno nuevo.",
           "Las ECP no aparecen en Faltas ni en Vacaciones; los de Marrudi sí.",
         ]),
       ]),

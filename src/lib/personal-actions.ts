@@ -337,7 +337,7 @@ export async function reactivarEmpleado(formData: FormData) {
   const back = volverAFaltas(formData);
   const id = uuid.safeParse(String(formData.get("empleado") ?? ""));
   if (!id.success) volverConError(back, "Empleado inválido");
-  const { error } = await db().from("employees").update({ active: true }).eq("id", id.data);
+  const { error } = await db().from("employees").update({ active: true, end_date: null }).eq("id", id.data);
   if (error) volverConError(back, error.message);
   await db().from("audit_logs").insert({
     actor: user.alias, action: "employee:reactivate", entity: "employees", entity_id: id.data,

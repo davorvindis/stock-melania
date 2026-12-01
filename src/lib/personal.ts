@@ -39,11 +39,12 @@ export type RegistroHoras = {
 
 // Faltas y Vacaciones son del equipo de Marrudi (las ECP solo están en Empleados)
 export async function getEmpleados(soloActivos = true): Promise<Empleado[]> {
-  let q = db().from("employees").select("id, name, active").eq("employer", "MARRUDI").order("name");
-  if (soloActivos) q = q.eq("active", true);
-  const { data, error } = await q;
+  const { data, error } = await db().from("employees").select("id, name, active, end_date").eq("employer", "MARRUDI").order("name");
   if (error) throw new Error(error.message);
-  return data ?? [];
+  // con el último día ya pasado cuenta como baja aunque nadie haya vuelto a guardar la ficha
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  const todos = (data ?? []).map((e) => ({ id: e.id, name: e.name, active: e.active && !(e.end_date && e.end_date < hoy) }));
+  return soloActivos ? todos.filter((e) => e.active) : todos;
 }
 
 export async function getRegistros(): Promise<RegistroHoras[]> {

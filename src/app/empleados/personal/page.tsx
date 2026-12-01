@@ -1,6 +1,6 @@
 import { requireSection } from "@/lib/auth";
-import { EMPLEADORES, ESQUEMAS, getPersonas, nombre, pesos, type Persona } from "@/lib/empleados";
-import { guardarPersona } from "@/lib/empleados-actions";
+import { EMPLEADORES, ESQUEMAS, dadoDeBaja, getDocumentosArca, getPersonas, nombre, pesos, type DocArca, type Persona, type TipoArca } from "@/lib/empleados";
+import { darDeBaja, deshacerBaja, guardarPersona, subirDocumentoArca } from "@/lib/empleados-actions";
 import { fmtDate } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -9,6 +9,35 @@ import { Pestanias } from "../pestanias";
 export const dynamic = "force-dynamic";
 
 const boton = "rounded-lg bg-rose-deep px-6 py-3 text-base font-semibold text-white hover:bg-rose-deeper";
+const botonChico = "rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50";
+const archivo = "block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blush-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-rose-deep";
+const hoyAR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+
+// alta / baja de ARCA: ver el que está y subir o reemplazar
+function DocumentoArca({ p, tipo, doc }: { p: Persona; tipo: TipoArca; doc?: DocArca }) {
+  const nombreTipo = tipo === "ALTA" ? "Alta" : "Baja";
+  return (
+    <div className="rounded-lg border border-line p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold">{nombreTipo} de ARCA</span>
+        {doc ? (
+          <a href={`/api/empleados/arca?id=${p.id}&tipo=${tipo}`} target="_blank" className="text-sm text-rose-deep hover:underline">
+            Ver {nombreTipo.toLowerCase()}
+            {doc.subido && <span className="text-soft"> (subida {fmtDate(doc.subido.slice(0, 10))})</span>}
+          </a>
+        ) : (
+          <span className="text-sm text-soft">sin cargar</span>
+        )}
+      </div>
+      <form action={subirDocumentoArca} className="mt-2 flex flex-wrap items-center gap-2">
+        <input type="hidden" name="id" value={p.id} />
+        <input type="hidden" name="tipo" value={tipo} />
+        <input type="file" name="archivo" required accept="application/pdf,image/*" className={`${archivo} min-w-0 flex-1`} />
+        <SubmitButton className={botonChico}>{doc ? "Reemplazar" : "Subir"}</SubmitButton>
+      </form>
+    </div>
+  );
+}
 
 function FormPersona({ p }: { p?: Persona }) {
   return (
@@ -46,10 +75,6 @@ function FormPersona({ p }: { p?: Persona }) {
         <label className={label}>Fecha de ingreso</label>
         <input type="date" name="ingreso" defaultValue={p?.start_date ?? ""} className={input} />
       </div>
-      <div>
-        <label className={label}>Último día de trabajo (baja)</label>
-        <input type="date" name="egreso" defaultValue={p?.end_date ?? ""} className={input} />
-      </div>
       <div className="md:col-span-2">
         <label className={label}>Notas</label>
         <textarea name="notas" rows={2} defaultValue={p?.notes ?? ""} className={input} placeholder="Acuerdos, horario, lo que convenga recordar" />
@@ -69,34 +94,90 @@ export default async function Personal({ searchParams }: { searchParams: Promise
   await requireSection("empleados");
   const sp = await searchParams;
   const personas = await getPersonas();
-  const activos = personas.filter((p) => p.active);
-  const bajas = personas.filter((p) => !p.active);
+  const hoy = hoyAR();
+  const arca = await getDocumentosArca(personas.map((p) => p.id));
+  const activos = personas.filter((p) => !dadoDeBaja(p, hoy));
+  const bajas = personas.filter((p) => dadoDeBaja(p, hoy)).sort((a, b) => (b.end_date ?? "").localeCompare(a.end_date ?? ""));
 
-  const Tarjeta = ({ p }: { p: Persona }) => (
-    <Card>
-      <details>
-        <summary className="cursor-pointer list-none">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-lg font-semibold text-ink">{nombre(p)}</h3>
-            <span className="text-sm text-rose-deep">Editar</span>
+  const Tarjeta = ({ p }: { p: Persona }) => {
+    const baja = dadoDeBaja(p, hoy);
+    const docs = arca.get(p.id) ?? {};
+    return (
+      <Card>
+        <details>
+          <summary className="cursor-pointer list-none">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-lg font-semibold text-ink">{nombre(p)}</h3>
+              <span className="text-sm text-rose-deep">Editar</span>
+            </div>
+            <div className="mt-1 text-sm text-soft">
+              {EMPLEADORES[p.employer]} · {ESQUEMAS[p.pay_scheme].label}
+              {p.base_amount !== null && ` · $${pesos(p.base_amount)}`}
+              {p.hourly_rate !== null && ` · $${pesos(p.hourly_rate)}/hora`}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-soft">
+              {p.start_date && <span>Ingresó {fmtDate(p.start_date)}</span>}
+              {p.end_date && (
+                <span className={baja ? "" : "font-medium text-rose-deep"}>
+                  {baja ? `Último día ${fmtDate(p.end_date)}` : `Baja programada: último día ${fmtDate(p.end_date)}`}
+                </span>
+              )}
+              <span>
+                ARCA: alta {docs.ALTA ? "✓" : "falta"}
+                {p.end_date && <> · baja {docs.BAJA ? "✓" : "falta"}</>}
+              </span>
+            </div>
+          </summary>
+          <div className="mt-4 space-y-4 border-t border-line pt-4">
+            <FormPersona p={p} />
+
+            <div>
+              <h4 className="mb-2 text-sm font-semibold uppercase tracking-wide text-soft">Documentos de ARCA</h4>
+              <div className="grid gap-2 md:grid-cols-2">
+                <DocumentoArca p={p} tipo="ALTA" doc={docs.ALTA} />
+                {(p.end_date || docs.BAJA) && <DocumentoArca p={p} tipo="BAJA" doc={docs.BAJA} />}
+              </div>
+            </div>
+
+            {p.end_date ? (
+              <div className="rounded-lg bg-blush-50 p-3 text-sm">
+                <p>
+                  {baja ? "De baja" : "Baja cargada"}: último día de trabajo <strong>{fmtDate(p.end_date)}</strong>. El mes de la baja el mensaje a la contadora
+                  la avisa; desde el mes siguiente ya no aparece.
+                </p>
+                <form action={deshacerBaja} className="mt-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  <SubmitButton className={botonChico}>Deshacer la baja</SubmitButton>
+                </form>
+              </div>
+            ) : (
+              <details className="rounded-lg border border-line p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-rose-deep">Dar de baja</summary>
+                <form action={darDeBaja} className="mt-3 grid gap-3 md:grid-cols-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  <div>
+                    <label className={label}>Último día de trabajo *</label>
+                    <input type="date" name="ultimo_dia" required className={input} />
+                  </div>
+                  <div>
+                    <label className={label}>Baja de ARCA (opcional, la podés subir después)</label>
+                    <input type="file" name="archivo" accept="application/pdf,image/*" className={archivo} />
+                  </div>
+                  <p className="text-xs text-soft md:col-span-2">
+                    Ese mes el mensaje a la contadora dice que trabajó hasta ese día y que hay que darle la baja. Desde el mes siguiente ya no aparece en
+                    Novedades, Faltas ni Vacaciones. El historial queda guardado.
+                  </p>
+                  <div>
+                    <SubmitButton className={boton}>Dar de baja</SubmitButton>
+                  </div>
+                </form>
+              </details>
+            )}
           </div>
-          <div className="mt-1 text-sm text-soft">
-            {EMPLEADORES[p.employer]} · {ESQUEMAS[p.pay_scheme].label}
-            {p.base_amount !== null && ` · $${pesos(p.base_amount)}`}
-            {p.hourly_rate !== null && ` · $${pesos(p.hourly_rate)}/hora`}
-          </div>
-          <div className="text-xs text-soft">
-            {p.start_date && `Ingresó ${fmtDate(p.start_date)}`}
-            {p.start_date && p.end_date && " · "}
-            {p.end_date && `Último día ${fmtDate(p.end_date)}`}
-          </div>
-        </summary>
-        <div className="mt-4 border-t border-line pt-4">
-          <FormPersona p={p} />
-        </div>
-      </details>
-    </Card>
-  );
+        </details>
+      </Card>
+    );
+  };
 
   return (
     <div>
@@ -104,8 +185,8 @@ export default async function Personal({ searchParams }: { searchParams: Promise
       <Pestanias activa="/empleados/personal" />
       <Flash ok={sp.ok} error={sp.error} />
       <p className="mb-4 text-sm text-soft">
-        La ficha de cada persona: quién la emplea, cómo cobra y el monto vigente (con eso se precarga cada mes).
-        Para una baja, poné el último día de trabajo: ese mes el mensaje avisa la baja y después deja de aparecer.
+        La ficha de cada persona: quién la emplea, cómo cobra, el monto vigente (con eso se precarga cada mes) y el alta y la baja de ARCA.
+        Para una baja, tocá la persona → <strong>Dar de baja</strong>: ese mes el mensaje a la contadora avisa la baja y después deja de aparecer.
       </p>
 
       <Card className="mb-4">

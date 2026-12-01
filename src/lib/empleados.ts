@@ -205,3 +205,35 @@ export function mensajeContadora(personas: Persona[], novedades: Map<string, Nov
   }
   return t;
 }
+
+// ── alta y baja de ARCA ─────────────────────────────────────────────
+// Los comprobantes van al bucket privado "empleados", en una carpeta por persona:
+// {id}/ARCA-ALTA-{fecha}.{ext}. Se guarda el último de cada tipo (al reemplazar se borra el anterior).
+
+export const BUCKET_EMPLEADOS = "empleados";
+export type TipoArca = "ALTA" | "BAJA";
+export type DocArca = { path: string; subido: string | null };
+
+export async function getDocumentosArca(ids: string[]): Promise<Map<string, Partial<Record<TipoArca, DocArca>>>> {
+  const out = new Map<string, Partial<Record<TipoArca, DocArca>>>();
+  await Promise.all(
+    ids.map(async (id) => {
+      const { data } = await db().storage.from(BUCKET_EMPLEADOS).list(id, { limit: 100 });
+      const docs: Partial<Record<TipoArca, DocArca>> = {};
+      for (const f of data ?? []) {
+        const m = f.name.match(/^ARCA-(ALTA|BAJA)-/);
+        if (!m) continue;
+        const tipo = m[1] as TipoArca;
+        const subido = f.created_at ?? null;
+        if (!docs[tipo] || (subido ?? "") > (docs[tipo]!.subido ?? "")) docs[tipo] = { path: `${id}/${f.name}`, subido };
+      }
+      out.set(id, docs);
+    }),
+  );
+  return out;
+}
+
+// dado de baja: ya pasó su último día (o quedó inactivo)
+export function dadoDeBaja(p: Pick<Persona, "active" | "end_date">, hoy: string): boolean {
+  return !p.active || (!!p.end_date && p.end_date < hoy);
+}
