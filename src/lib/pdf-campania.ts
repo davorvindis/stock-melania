@@ -4,7 +4,7 @@ import { limpiar, renglones } from "./comprobante-preventa";
 import { fmtDate, fmtDateTime, fmtQty } from "./types";
 
 // PDF del resumen de una campaña de descuentos (Black Friday, etc.) para analizarlo después.
-// Muestra lo mismo que /ventas/campania: la plata solo si `montos` (Joel y Mel).
+// Muestra lo mismo que /ventas/eventos/[slug]: la plata solo si `montos` (Joel y Mel).
 // No toca la base: recibe el resumen ya calculado.
 
 const ROSA = rgb(0xa8 / 255, 0x57 / 255, 0x51 / 255);

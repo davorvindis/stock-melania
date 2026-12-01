@@ -22,7 +22,7 @@ function Dato({ label, valor, actual, base, normal, enCurso, ancho = false }: { 
         <Versus actual={actual} base={base} />
       </div>
       <div className="mt-1 text-xs text-soft">
-        {enCurso ? "un finde normal a esta hora" : "un finde normal"}: {normal}
+        {enCurso ? "lo normal a esta hora" : "lo normal"}: {normal}
       </div>
     </div>
   );
@@ -43,7 +43,7 @@ export function TarjetaCampania({ r, montos }: { r: ResumenCampania; montos: boo
             {r.estado === "EN_CURSO" ? "en curso" : "terminado"}
           </span>
         </h2>
-        <Link href="/ventas/campania" className="text-sm text-rose-deep hover:underline">
+        <Link href={`/ventas/eventos/${c.slug}`} className="text-sm text-rose-deep hover:underline">
           Ver resumen completo →
         </Link>
       </div>
@@ -106,7 +106,7 @@ export function TarjetaCampania({ r, montos }: { r: ResumenCampania; montos: boo
         </p>
       )}
       <p className="mt-2 text-xs text-soft">
-        Ventas de Wix (web, Store y mayoristas) de pedidos pagados. &quot;Un finde normal&quot; es el promedio de los mismos días de las {c.semanasBase} semanas anteriores
+        Ventas de Wix (web, Store y mayoristas) de pedidos pagados. &quot;Lo normal&quot; es el promedio de los mismos días de las {c.semanasBase} semanas anteriores
         {enCurso ? ", hasta el mismo día y hora que ahora" : ""}. Lo de cada producto se compara igual.
       </p>
     </Card>

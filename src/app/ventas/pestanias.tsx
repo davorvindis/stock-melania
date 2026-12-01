@@ -6,9 +6,8 @@ export function PestaniasVentas({ activa, forecast }: { activa: string; forecast
     { href: "/ventas", label: "Reportes" },
     ...(forecast ? [{ href: "/ventas/forecast", label: "Forecast" }] : []),
   ];
-  // campaña de descuentos (Black Friday...): desde que empieza queda su resumen
-  const campania = ultimaCampania();
-  if (campania) lista.push({ href: "/ventas/campania", label: campania.nombre });
+  // eventos especiales (Black Friday...): desde que empieza el primero queda la pestaña con todos
+  if (ultimaCampania()) lista.push({ href: "/ventas/eventos", label: "Eventos especiales" });
   if (lista.length < 2) return null;
   return (
     <div className="no-scrollbar mb-4 flex gap-1 overflow-x-auto">

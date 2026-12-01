@@ -12,7 +12,7 @@ import { can, type Profile } from "./auth";
 export type Campania = { slug: string; nombre: string; desde: string; hasta: string; semanasBase: number; tarjetaHasta?: string };
 
 export const CAMPANIAS: Campania[] = [
-  { slug: "black-friday-2026", nombre: "Black Friday", desde: "2026-11-27", hasta: "2026-11-29", semanasBase: 4, tarjetaHasta: "2026-12-04" },
+  { slug: "black-friday-2026", nombre: "Black Friday", desde: "2026-11-27", hasta: "2026-11-29", semanasBase: 4, tarjetaHasta: "2026-11-30" },
 ];
 
 // la tarjeta del Dashboard se ve desde el primer día hasta 3 días después de terminar (o hasta tarjetaHasta)
@@ -28,6 +28,15 @@ function sumarDias(fecha: string, n: number): string {
 
 export function campaniaEnDashboard(hoy = hoyAR()): Campania | null {
   return CAMPANIAS.find((c) => hoy >= c.desde && hoy <= (c.tarjetaHasta ?? sumarDias(c.hasta, DIAS_TARJETA_DESPUES))) ?? null;
+}
+
+// las que ya empezaron, la más nueva primero (pestaña Ventas → Eventos especiales)
+export function campaniasIniciadas(hoy = hoyAR()): Campania[] {
+  return CAMPANIAS.filter((c) => hoy >= c.desde).sort((a, b) => b.desde.localeCompare(a.desde));
+}
+
+export function campaniaPorSlug(slug: string, hoy = hoyAR()): Campania | null {
+  return campaniasIniciadas(hoy).find((c) => c.slug === slug) ?? null;
 }
 
 export function ultimaCampania(hoy = hoyAR()): Campania | null {

@@ -350,16 +350,16 @@ export const MANUAL: Capitulo[] = [
         "**Trazabilidad del Store:** lo transferido al Store, menos lo vendido (Store + Todas las personas), menos las Otras salidas (uso interno, regalo, muestra), tiene que dar lo que hay físico.",
         "**Descargar Excel** con lo filtrado. Las ventas revertidas no se cuentan.",
       ]),
-      S("Campañas de descuentos (Black Friday)", [
-        P("Mientras dura una campaña (y unos días después, para poder revisarla) aparece una tarjeta en el **Dashboard**, y el resumen completo queda en **Ventas → Black Friday**. Se actualiza sola con los pedidos pagados de Wix: no hay que cargar nada."),
+      S("Eventos especiales (Black Friday y otras fechas)", [
+        P("En **Ventas → Eventos especiales** quedan todas las fechas especiales (Black Friday, etc.), la más nueva arriba, con cuánto se vendió contra lo normal. Tocá una para ver el resumen completo. Mientras dura un evento (y unos días después) también aparece una tarjeta en el **Dashboard**. Se actualiza solo con los pedidos pagados de Wix: no hay que cargar nada. Para sumar una fecha nueva, avisale a Joel antes de que empiece."),
         L([
           "Arriba, lo **minorista (web + Store)**, que es a lo que apunta la promo. Los mayoristas figuran aparte porque son pocos pedidos y muy grandes.",
-          "Cada número se compara contra **un finde normal**: el promedio de los mismos días de las 4 semanas anteriores. Mientras la campaña está en curso, se compara hasta el mismo día y hora (ej. el viernes a las 13 contra los viernes anteriores hasta las 13).",
+          "Cada número se compara contra **lo normal**: el promedio de los mismos días de las 4 semanas anteriores. Mientras el evento está en curso, se compara hasta el mismo día y hora (ej. el viernes a las 13 contra los viernes anteriores hasta las 13).",
           "**Productos en promo:** los detecta solo, son los que se cobraron por debajo del precio de lista de Wix. Muestra unidades, el % de descuento y cuántas veces más se vendió que lo normal (\"sin ventas antes\" si en esos días no se había vendido).",
           "Los pedidos que todavía esperan el pago (transferencia) se suman cuando se pagan.",
         ]),
         P("La plata (facturado, descuento dado sobre el precio de lista, costo y **margen** de cada producto en promo) la ven solo Joel y Mel. El margen usa el último costo cargado en **Costos**; si a un producto le falta el costo, se avisa y no entra en el margen.", { s: ["costos"], r: ["ADMIN"] }),
-        P("**Descargar el resumen en PDF:** en **Ventas → Black Friday**, botón **📄 Descargar PDF** (arriba a la derecha). Trae todo el resumen: los totales contra un finde normal, cada día, todos los productos en promo y los que se vendieron sin descuento, con su SKU. Sirve para guardarlo y analizarlo antes de la próxima fecha especial. En el celular se abre el menú de compartir: elegí **Guardar en Archivos** o mandalo directo por WhatsApp o mail. Lo pueden descargar los administradores y gerentes; la plata figura en el PDF solo si la descarga Joel o Mel.", { s: ["ventas"], r: ["ADMIN", "MANAGER"] }),
+        P("**Descargar el resumen en PDF:** en **Ventas → Eventos especiales** → abrí el evento → botón **📄 Descargar PDF** (arriba a la derecha). Trae todo el resumen: los totales contra lo normal, cada día, todos los productos en promo y los que se vendieron sin descuento, con su SKU. Sirve para guardarlo y analizarlo antes de la próxima fecha especial. En el celular se abre el menú de compartir: elegí **Guardar en Archivos** o mandalo directo por WhatsApp o mail. Lo pueden descargar los administradores y gerentes; la plata figura en el PDF solo si la descarga Joel o Mel.", { s: ["ventas"], r: ["ADMIN", "MANAGER"] }),
       ]),
     ],
   },
