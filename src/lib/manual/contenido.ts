@@ -433,6 +433,7 @@ export const MANUAL: Capitulo[] = [
           "Cargá los **ingresos de dinero**, los **gastos**, el **operativo del día** y las **tareas operativas**.",
           "Podés **guardar borrador**. Al final tocá **Enviar cierre**: Joel y Mel ven el aviso en el Dashboard y se guarda un Excel de respaldo del mes.",
         ]),
+        P("**Descargar Excel** (arriba): baja los cierres del período elegido (mes, año o fechas) en el formato de la planilla. Lo pueden descargar solo Joel y Mel.", ADMIN),
       ]),
       S("Caja fuerte", [
         L([

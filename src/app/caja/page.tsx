@@ -65,9 +65,11 @@ export default async function CajaPage({ searchParams }: { searchParams: Promise
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <PageTitle>Cierre de caja</PageTitle>
         <div className="flex flex-wrap gap-2">
-          <a href={excel} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-rose-deep hover:border-blush">
-            Descargar Excel
-          </a>
+          {user.role === "ADMIN" && (
+            <a href={excel} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-rose-deep hover:border-blush">
+              Descargar Excel
+            </a>
+          )}
           <Link href={`/caja/${hoy}`} className="rounded-lg bg-rose-deep px-4 py-2 text-sm font-semibold text-white hover:bg-rose-deeper">
             {hoyCargado ? (hoyCargado.status === "ENVIADO" ? "Ver cierre de hoy" : "Seguir cierre de hoy") : "Cargar cierre de hoy"}
           </Link>
