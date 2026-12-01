@@ -237,3 +237,39 @@ export async function getDocumentosArca(ids: string[]): Promise<Map<string, Part
 export function dadoDeBaja(p: Pick<Persona, "active" | "end_date">, hoy: string): boolean {
   return !p.active || (!!p.end_date && p.end_date < hoy);
 }
+
+// ── antigüedad y período de prueba ──────────────────────────────────
+
+export const MESES_PRUEBA = 6;
+
+// suma meses a una fecha YYYY-MM-DD (si el día no existe en ese mes, el último del mes)
+export function sumarMeses(fecha: string, meses: number): string {
+  const [a, m, d] = fecha.split("-").map(Number);
+  const total = a * 12 + (m - 1) + meses;
+  const anio = Math.floor(total / 12);
+  const mes = (total % 12) + 1;
+  const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  return `${anio}-${String(mes).padStart(2, "0")}-${String(Math.min(d, ultimo)).padStart(2, "0")}`;
+}
+
+// "3 años y 2 meses", "5 meses", "29 días" entre dos fechas YYYY-MM-DD
+export function antiguedadTexto(desde: string, hasta: string): string {
+  let meses = 0;
+  while (sumarMeses(desde, meses + 1) <= hasta) meses++;
+  const anios = Math.floor(meses / 12);
+  const resto = meses % 12;
+  if (meses === 0) {
+    const dias = Math.round((Date.parse(`${hasta}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86_400_000);
+    return dias <= 0 ? "hoy" : dias === 1 ? "1 día" : `${dias} días`;
+  }
+  const a = anios ? `${anios} ${anios === 1 ? "año" : "años"}` : "";
+  const m = resto ? `${resto} ${resto === 1 ? "mes" : "meses"}` : "";
+  return [a, m].filter(Boolean).join(" y ");
+}
+
+// hasta qué día (inclusive el anterior) está en período de prueba; null si ya pasó o no hay ingreso
+export function finPeriodoPrueba(p: Pick<Persona, "start_date">, hoy: string): string | null {
+  if (!p.start_date) return null;
+  const fin = sumarMeses(p.start_date, MESES_PRUEBA);
+  return hoy < fin ? fin : null;
+}

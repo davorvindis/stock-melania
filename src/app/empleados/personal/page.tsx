@@ -1,5 +1,5 @@
 import { requireSection } from "@/lib/auth";
-import { EMPLEADORES, ESQUEMAS, dadoDeBaja, getDocumentosArca, getPersonas, nombre, pesos, type DocArca, type Persona, type TipoArca } from "@/lib/empleados";
+import { EMPLEADORES, ESQUEMAS, antiguedadTexto, dadoDeBaja, finPeriodoPrueba, getDocumentosArca, getPersonas, nombre, pesos, type DocArca, type Persona, type TipoArca } from "@/lib/empleados";
 import { darDeBaja, deshacerBaja, guardarPersona, subirDocumentoArca } from "@/lib/empleados-actions";
 import { fmtDate } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label } from "@/components/ui";
@@ -96,12 +96,16 @@ export default async function Personal({ searchParams }: { searchParams: Promise
   const personas = await getPersonas();
   const hoy = hoyAR();
   const arca = await getDocumentosArca(personas.map((p) => p.id));
-  const activos = personas.filter((p) => !dadoDeBaja(p, hoy));
+  // por antigüedad: los que hace más que trabajan primero (sin fecha de ingreso, al final)
+  const activos = personas
+    .filter((p) => !dadoDeBaja(p, hoy))
+    .sort((a, b) => (a.start_date ?? "9999").localeCompare(b.start_date ?? "9999") || nombre(a).localeCompare(nombre(b)));
   const bajas = personas.filter((p) => dadoDeBaja(p, hoy)).sort((a, b) => (b.end_date ?? "").localeCompare(a.end_date ?? ""));
 
   const Tarjeta = ({ p }: { p: Persona }) => {
     const baja = dadoDeBaja(p, hoy);
     const docs = arca.get(p.id) ?? {};
+    const prueba = baja ? null : finPeriodoPrueba(p, hoy);
     return (
       <Card>
         <details>
@@ -117,6 +121,22 @@ export default async function Personal({ searchParams }: { searchParams: Promise
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-soft">
               {p.start_date && <span>Ingresó {fmtDate(p.start_date)}</span>}
+              {p.start_date && (
+                <span className="font-medium text-ink">
+                  {baja && p.end_date
+                    ? `Trabajó ${antiguedadTexto(p.start_date, p.end_date)}`
+                    : `Trabaja hace ${antiguedadTexto(p.start_date, hoy)}`}
+                </span>
+              )}
+              {!baja && p.start_date && (
+                prueba ? (
+                  <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 font-medium text-amber-800">
+                    En período de prueba hasta el {fmtDate(prueba)}
+                  </span>
+                ) : (
+                  <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 font-medium text-emerald-700">Tiempo indeterminado</span>
+                )
+              )}
               {p.end_date && (
                 <span className={baja ? "" : "font-medium text-rose-deep"}>
                   {baja ? `Último día ${fmtDate(p.end_date)}` : `Baja programada: último día ${fmtDate(p.end_date)}`}

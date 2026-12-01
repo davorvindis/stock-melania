@@ -496,6 +496,8 @@ export const MANUAL: Capitulo[] = [
           "**Alta:** **+ Agregar persona** con su fecha de ingreso. Ese mes el mensaje avisa \"Ingresó el …\". Después, en su ficha → **Documentos de ARCA** → **Alta de ARCA**, subí el comprobante (PDF o foto).",
           "**Baja:** tocá la persona → **Dar de baja** → poné el **último día de trabajo** y, si ya lo tenés, el comprobante de **baja de ARCA** (si no, lo subís después en Documentos de ARCA). Ese mes el mensaje a la contadora avisa la baja y desde el mes siguiente deja de aparecer en Novedades, Faltas y Vacaciones (su historial queda). Las personas de baja quedan abajo, en **Dados de baja**.",
           "Si cargaste una baja por error, en su ficha tocá **Deshacer la baja**.",
+          "Las personas activas están ordenadas por **antigüedad** (la que hace más que trabaja, primero). Cada tarjeta dice hace cuánto trabaja (\"Trabaja hace 3 años y 10 meses\"), calculado con la fecha de ingreso; si falta la fecha, cargala en su ficha.",
+          "**Período de prueba:** los primeros 6 meses desde el ingreso figura **En período de prueba hasta el …**; cumplidos los 6 meses pasa solo a **Tiempo indeterminado**.",
           "En cada tarjeta se ve si falta subir el alta o la baja de ARCA (\"ARCA: alta falta\"). Tocá **Ver alta** / **Ver baja** para abrir el comprobante; con **Reemplazar** subís uno nuevo.",
           "Las ECP no aparecen en Faltas ni en Vacaciones; los de Marrudi sí.",
         ]),
