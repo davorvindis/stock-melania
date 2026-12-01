@@ -4,13 +4,13 @@ import { darDeBaja, deshacerBaja, guardarPersona, subirDocumentoArca } from "@/l
 import { fmtDate } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { InputArchivo } from "@/components/input-archivo";
 import { Pestanias } from "../pestanias";
 
 export const dynamic = "force-dynamic";
 
 const boton = "rounded-lg bg-rose-deep px-6 py-3 text-base font-semibold text-white hover:bg-rose-deeper";
 const botonChico = "rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50";
-const archivo = "block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blush-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-rose-deep";
 const hoyAR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 
 // alta / baja de ARCA: ver el que está y subir o reemplazar
@@ -32,7 +32,7 @@ function DocumentoArca({ p, tipo, doc }: { p: Persona; tipo: TipoArca; doc?: Doc
       <form action={subirDocumentoArca} className="mt-2 flex flex-wrap items-center gap-2">
         <input type="hidden" name="id" value={p.id} />
         <input type="hidden" name="tipo" value={tipo} />
-        <input type="file" name="archivo" required accept="application/pdf,image/*" className={`${archivo} min-w-0 flex-1`} />
+        <InputArchivo name="archivo" required accept="application/pdf,image/*" />
         <SubmitButton className={botonChico}>{doc ? "Reemplazar" : "Subir"}</SubmitButton>
       </form>
     </div>
@@ -161,7 +161,7 @@ export default async function Personal({ searchParams }: { searchParams: Promise
                   </div>
                   <div>
                     <label className={label}>Baja de ARCA (opcional, la podés subir después)</label>
-                    <input type="file" name="archivo" accept="application/pdf,image/*" className={archivo} />
+                    <InputArchivo name="archivo" accept="application/pdf,image/*" />
                   </div>
                   <p className="text-xs text-soft md:col-span-2">
                     Ese mes el mensaje a la contadora dice que trabajó hasta ese día y que hay que darle la baja. Desde el mes siguiente ya no aparece en
