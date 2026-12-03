@@ -2,7 +2,10 @@ import { db } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { randomUUID } from "crypto";
-import { requireSection } from "@/lib/auth";
+import { requireSection, vePreventa } from "@/lib/auth";
+import { getPreventasDePedido, pendiente as pendientePreventa } from "@/lib/preventa";
+import { BotonPdf } from "@/components/boton-pdf";
+import { nombreArchivoRemito } from "@/lib/remito-pedido";
 import { getDisponibles, getPedidoWix, getRevisionesPedido, pendientesItem, reembolsablesItem } from "@/lib/wix/queries";
 import { getWixSettings } from "@/lib/wix/processor";
 import { actualizarPedidoDesdeWix, guardarSeguimiento, marcarEntregaPedido, marcarPedidoRevisado, procesarPedido, reembolsarPedido, resolverReembolsoPos } from "@/lib/wix/actions";
@@ -27,7 +30,12 @@ export default async function PedidoPage({ params, searchParams }: { params: Pro
   const r = await getPedidoWix(id);
   if (!r) notFound();
   const { pedido: p, items, fulfillments, reembolsos } = r;
-  const [settings, revisiones, feriados] = await Promise.all([getWixSettings(), getRevisionesPedido(id), getFeriados()]);
+  const [settings, revisiones, feriados, preventas] = await Promise.all([
+    getWixSettings(),
+    getRevisionesPedido(id),
+    getFeriados(),
+    p.channel_type === "POS" ? Promise.resolve([]) : getPreventasDePedido(p.number),
+  ]);
   const puedeRevisar = user.role === "ADMIN" || user.role === "MANAGER";
   const disp = p.location?.id ? await getDisponibles(p.location.id, items.flatMap((i) => i.reservations.map((x) => x.product.id))) : new Map();
   const pendientes = items.map((i) => ({ item: i, pend: pendientesItem(i) })).filter((x) => x.pend > 0);
@@ -166,7 +174,18 @@ export default async function PedidoPage({ params, searchParams }: { params: Pro
     <div>
       <PageTitle>Pedido #{p.number ?? "—"}</PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
-      <Link href="/pedidos" className="text-sm text-rose-deep hover:underline">← Pedidos</Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/pedidos" className="text-sm text-rose-deep hover:underline">← Pedidos</Link>
+        {p.channel_type !== "POS" && (
+          <BotonPdf
+            href={`/api/pedidos/${p.id}/remito`}
+            nombre={nombreArchivoRemito({ numero: p.number ?? p.id })}
+            className="rounded-lg border border-rose-deep px-3 py-1.5 text-sm font-semibold text-rose-deep hover:bg-blush-50 disabled:opacity-60"
+          >
+            📄 Descargar remito
+          </BotonPdf>
+        )}
+      </div>
 
       {reembolsoPos && (
         <Card className="mt-3 border-amber-300 bg-amber-50">
@@ -645,6 +664,51 @@ export default async function PedidoPage({ params, searchParams }: { params: Pro
           )}
         </Card>
       </form>
+
+      {preventas.length > 0 && (
+        <Card className="mt-3">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Productos de preventa de este pedido</h2>
+            {vePreventa(user) && (
+              <Link href={`/preventa?estado=todas&q=${encodeURIComponent(p.number ?? "")}`} className="text-sm text-rose-deep hover:underline">
+                Ver en Preventa →
+              </Link>
+            )}
+          </div>
+          <p className="mb-2 text-xs text-soft">
+            Se cargaron en Preventa con el N° de este pedido (no están en Wix). Lo entregado ya se descontó del stock al entregar la preventa y va en el paquete y en el
+            remito.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className={th}>Producto</th>
+                  <th className={th}>Pedido</th>
+                  <th className={th}>Entregado</th>
+                  <th className={th}>Pendiente</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preventas.flatMap((pv) =>
+                  pv.lines.map((l) => (
+                    <tr key={l.id} className="border-b border-blush-100">
+                      <td className={td}>
+                        {l.product.name} <span className="font-mono text-xs text-soft">{l.product.sku}</span>
+                      </td>
+                      <td className={`${td} font-semibold`}>{fmtQty(l.quantity)}</td>
+                      <td className={td}>{Number(l.delivered) ? fmtQty(l.delivered) : "—"}</td>
+                      <td className={`${td} font-semibold ${pendientePreventa(l) > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+                        {pendientePreventa(l) > 0 ? fmtQty(pendientePreventa(l)) : "✓ entregado"}
+                      </td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

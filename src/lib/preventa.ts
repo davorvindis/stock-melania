@@ -157,3 +157,13 @@ export async function propuestaReparto(entryId: string) {
   const productos = [...porProducto.entries()].filter(([, p]) => p.prevendido > 0).map(([id, p]) => ({ id, ...p }));
   return { entry, productos };
 }
+
+// preventas cargadas con el N° de un pedido de Wix (el N° va como texto libre: "Pedido n.º 91070", "PEDIDO 91015", "90925")
+export async function getPreventasDePedido(numero: string | null): Promise<Preventa[]> {
+  const n = (numero ?? "").trim();
+  if (!/^\d{3,}$/.test(n)) return [];
+  const { data, error } = await db().from("preorders").select(SELECT).ilike("order_ref", `%${n}%`).neq("status", "CANCELADA");
+  if (error) throw new Error(error.message);
+  const exacto = new RegExp(`(^|\\D)${n}(\\D|$)`);
+  return ((data ?? []) as unknown as Preventa[]).filter((p) => exacto.test(p.order_ref ?? "")).sort((a, b) => a.order_date.localeCompare(b.order_date));
+}
