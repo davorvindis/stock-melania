@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "crypto";
-import { requireSection } from "@/lib/auth";
+import { can, requireUser, vePreventa } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { getBalances, getProducts, isAvailable } from "@/lib/queries";
 import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, numeroComprobante, pendiente, resumenPago } from "@/lib/preventa";
 import { anularPagoPreventa, cancelarPreventa, crearPreventa, editarPreventa, entregarPreventas, registrarPagoPreventa } from "@/lib/preventa-actions";
@@ -36,7 +37,10 @@ function SelectMedio({ requerido }: { requerido?: boolean }) {
 type SP = { ok?: string; error?: string; estado?: string; q?: string };
 
 export default async function PreventaPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireSection("preventa");
+  const user = await requireUser();
+  if (!vePreventa(user)) redirect(`/?error=${encodeURIComponent("No tenés permiso para esa sección")}`);
+  // solo consulta (ej. Depósito para ir armando): lista y cantidades, sin montos ni acciones
+  const completo = can(user, "preventa");
   const sp = await searchParams;
   const [preventas, productos, balances] = await Promise.all([getPreventas(), getProducts(), getBalances()]);
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
@@ -80,6 +84,12 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
     <div>
       <PageTitle>Preventa</PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
+      {!completo && (
+        <p className="mb-4 rounded-lg bg-blush-50 px-3 py-2 text-sm text-soft">
+          Solo consulta: ves qué está prevendido y cuánto falta entregar de cada producto, para ir armando. Las entregas se registran desde el reparto del ingreso o
+          las hace Yura.
+        </p>
+      )}
 
       {filasResumen.length > 0 && (
         <Card className="mb-4">
@@ -116,6 +126,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
+      {completo && (
       <Card className="mb-4">
         <details open={!!sp.error || preventas.length === 0}>
           <summary className="cursor-pointer font-semibold text-rose-deep">+ Nueva preventa</summary>
@@ -171,6 +182,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
           </form>
         </details>
       </Card>
+      )}
 
       <form method="get" className="mb-3 flex flex-wrap gap-2">
         <input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar cliente, pedido o producto…" className={`${input} w-auto flex-1`} />
@@ -216,7 +228,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                     {abierta && conStock.length > 0 && (
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">hay stock</span>
                     )}
-                    {etiquetaPago && p.status !== "CANCELADA" && (
+                    {completo && etiquetaPago && p.status !== "CANCELADA" && (
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${etiquetaPago.clase}`}>{etiquetaPago.texto}</span>
                     )}
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estadoPreventaClass(p.status)}`}>{ESTADOS_PREVENTA[p.status]}</span>
@@ -252,6 +264,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                 {p.notes && <p className="mt-2 text-sm text-soft">📝 {p.notes}</p>}
                 <p className="mt-1 text-xs text-soft">Cargó {p.created_by ?? "—"}</p>
 
+                {completo && (
                 <div className="mt-3 rounded-lg border border-blush-100 p-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="text-sm font-semibold">💵 Pagos</h3>
@@ -337,8 +350,9 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                     Comprobante N° {numeroComprobante(p.receipt_no)}: PDF para mandarle al cliente con los productos, las cantidades y lo abonado (sin precios).
                   </p>
                 </div>
+                )}
 
-                {abierta && conStock.length > 0 && (
+                {completo && abierta && conStock.length > 0 && (
                   <form action={entregarPreventas} className="mt-3 rounded-lg bg-emerald-50/60 p-3">
                     <input type="hidden" name="idem" value={randomUUID()} />
                     <input type="hidden" name="volver" value="/preventa" />
@@ -384,7 +398,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                   </form>
                 )}
 
-                {abierta && (
+                {completo && abierta && (
                   <details className="mt-3 rounded-lg border border-blush-100 p-3 open:bg-blush-50/50">
                     <summary className="cursor-pointer text-sm font-medium text-rose-deep">✏️ Editar preventa</summary>
                     <form action={editarPreventa} className="mt-3 grid gap-3 sm:grid-cols-4">
@@ -461,7 +475,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                   </details>
                 )}
 
-                {abierta && (
+                {completo && abierta && (
                   <details className="mt-3">
                     <summary className="cursor-pointer text-xs text-soft hover:text-red-700">Cancelar preventa</summary>
                     <form action={cancelarPreventa} className="mt-2 flex flex-wrap gap-2">

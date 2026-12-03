@@ -49,6 +49,7 @@ export const SECTIONS: readonly { key: string; label: string }[] = [
   { key: "empleados", label: "Empleados y sueldos" },
   { key: "precios", label: "Historial de precios" },
   { key: "preventa", label: "Preventa" },
+  { key: "preventa_consulta", label: "Preventa: solo consulta, sin montos" },
   { key: "wix", label: "Integración y equivalencias Wix" },
   { key: "pedidos", label: "Pedidos Wix" },
   { key: "caja", label: "Cierre de caja" },
@@ -96,6 +97,11 @@ export function can(p: Profile, section: string): boolean {
   if (section === "configuracion" && p.role !== "ADMIN") return false;
   if (section in p.permissions) return !!p.permissions[section];
   return ROLE_DEFAULTS[p.role]?.[section] ?? false;
+}
+
+// Preventa: completa (crear, editar, pagos, entregar) o solo consulta (lista y cantidades, sin montos)
+export function vePreventa(p: Profile): boolean {
+  return can(p, "preventa") || can(p, "preventa_consulta");
 }
 
 export function allowedSections(p: Profile): string[] {

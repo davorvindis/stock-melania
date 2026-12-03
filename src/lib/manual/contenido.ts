@@ -42,7 +42,7 @@ export const MANUAL: Capitulo[] = [
     bloques: [
       T(["Persona", "Ubicación", "Qué hace"], [
         ["**Karla**", "Store (fija)", "Vende con el **POS de Wix**: esas ventas se descuentan solas del Store y quedan como **Retirado**, **no las carga**. Solo ve y mueve el stock del Store. También puede armar pedidos web."],
-        ["**Juan y Francisco**", "Depósito", "Cargan ingresos y movimientos. Arman los pedidos web en **Pedidos Wix**, los marcan como **procesados** y después como **despachados** o **retirados**."],
+        ["**Juan y Francisco**", "Depósito", "Cargan ingresos y movimientos. Arman los pedidos web en **Pedidos Wix**, los marcan como **procesados** y después como **despachados** o **retirados**. Francisco también ve **Preventa** en modo consulta (sin montos) para ir armando."],
         ["**Yura** (encargada)", "Depósito", "Además corrige (revertir, ajustar, asignar lotes, separar blisters), carga los pedidos mayoristas en Wix, resuelve avisos y **Ventas sin descontar**, hace reembolsos y el **Cierre de caja**."],
         ["**Joel y Mel**", "Administración", "Todo lo anterior, más aprobar conteos, vacaciones y movimientos de la caja fuerte, usuarios y permisos, y cargar productos o combos nuevos en **Equivalencias Wix**."],
         ["**Darko** (asesor externo)", "Remoto", "Usuario **Observador**, de solo lectura: ve stock, ventas, costos, compras, precios, forecast, pedidos y conteos, y descarga los reportes para analizar. No carga ni cambia nada. Si necesita un dato o un cambio, lo pide a través de Yura."],
@@ -389,24 +389,28 @@ export const MANUAL: Capitulo[] = [
   {
     id: "preventa",
     titulo: "Preventa",
-    ver: { s: ["preventa"] },
+    ver: { s: ["preventa", "preventa_consulta"] },
     bloques: [
       P("**Para qué sirve:** vender productos que todavía no llegaron y entregarlos apenas entran."),
+      P(
+        "**Solo consulta (Depósito):** ves las preventas pendientes con cliente, N° de pedido, productos y **cuánto falta entregar** de cada uno, y arriba el total prevendido por producto con el stock que hay hoy. Sirve para ir armando sin el Excel. No ves montos ni pagos y no podés crear, editar, cancelar ni entregar: las entregas salen del reparto del Nuevo ingreso o las hace Yura.",
+        { s: ["preventa_consulta"] },
+      ),
       N([
         "**+ Nueva preventa:** cliente, N° de pedido, canal, fecha y productos. No mueve stock: queda anotada.",
         "Cuando entra la mercadería y se carga el Nuevo ingreso, aparece **Preventas para repartir**, primero las más viejas. Revisá y tocá **Confirmar y registrar las ventas**.",
         "Si llegó menos, se reparte lo que alcanza y el resto sigue pendiente.",
         "Desde la preventa también podés **Entregar desde el stock** o **Cancelar** con motivo.",
         "**✏️ Editar preventa** (solo pendientes o parciales): cambiar cliente, N° de pedido, canal, fecha y notas (por ejemplo un comentario del cliente), subir o bajar cantidades y **agregar productos** (si el producto ya estaba, se suma). Una cantidad no puede quedar por debajo de lo ya entregado; en **0** se quita el producto si no se entregó nada. Si con el cambio ya está todo entregado, pasa sola a Entregada. No mueve stock y queda en Auditoría quién lo cambió y qué había antes.",
-      ]),
-      P("**💵 Pagos y comprobante para el cliente:**"),
+      ], { s: ["preventa"] }),
+      P("**💵 Pagos y comprobante para el cliente:**", { s: ["preventa"] }),
       N([
         "Al crear la preventa podés poner el **Total de la preventa** (opcional) y lo que **abonó** al reservar, con el medio de pago.",
         "Dentro de cada preventa, **+ Registrar pago** suma otro pago (por ejemplo el resto): monto, medio, fecha y una nota. Se pueden cargar varios.",
         "Arriba se ve **Abonado $X de $Y · falta $Z**, y en la lista cada preventa dice si está **pagada**, **señada**, **sin pago** o **con pago** (cuando no se cargó el total). El total se cambia desde ✏️ Editar preventa.",
         "Un pago cargado mal no se borra: tocá **Anular**, poné el motivo y cargalo de nuevo bien. Queda tachado y en Auditoría.",
         "**📄 Descargar comprobante** baja un PDF con el logo, N° de comprobante (PV-…), cliente, pedido, productos y cantidades, los pagos y el total abonado (y el saldo si cargaste el total). **No muestra precios.** Se lo mandás al cliente por WhatsApp o mail como constancia de su reserva y su pago. Si paga algo más, bajalo de nuevo y sale actualizado. Desde el celular, al tocarlo se abre el menú de compartir: lo mandás directo por WhatsApp o lo guardás en Archivos.",
-      ]),
+      ], { s: ["preventa"] }),
     ],
   },
   {

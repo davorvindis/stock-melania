@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type Item = { href: string; label: string; section: string };
+type Item = { href: string; label: string; section: string; alt?: string };
 type Grupo = { id: string; label: string; items: Item[] };
 
 // arriba los grupos; abajo las pestañas del grupo abierto (o del que estás usando)
@@ -17,7 +17,7 @@ const grupos: Grupo[] = [
       { href: "/ventas", label: "Ventas", section: "ventas" },
       { href: "/ventas/forecast", label: "Forecast", section: "forecast" },
       { href: "/caja", label: "Cierre de caja", section: "caja" },
-      { href: "/preventa", label: "Preventa", section: "preventa" },
+      { href: "/preventa", label: "Preventa", section: "preventa", alt: "preventa_consulta" },
     ],
   },
   {
@@ -81,7 +81,7 @@ const pill = (activo: boolean) =>
 export function Nav({ sections }: { sections: string[] }) {
   const pathname = usePathname();
   const visibles = grupos
-    .map((g) => ({ ...g, items: g.items.filter((i) => sections.includes(i.section)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => sections.includes(i.section) || (!!i.alt && sections.includes(i.alt))) }))
     .filter((g) => g.items.length > 0);
   // activo = el ítem cuyo href sea el prefijo más largo de la ruta actual
   const best = visibles

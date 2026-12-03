@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireUser, can } from "@/lib/auth";
+import { requireUser, can, vePreventa } from "@/lib/auth";
 import { agruparPedidos, diasRecientes, getVentas, rangoMesActual } from "@/lib/ventas";
 import { contarPendientesVacaciones } from "@/lib/personal";
 import { getPendientes } from "@/lib/preventa";
@@ -47,7 +47,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const hace14 = ultimos14[0].clave;
   const desdeVentas = hace14 < mes.desde ? hace14 : mes.desde;
   const apruebaVacaciones = user.role === "ADMIN" && can(user, "vacaciones");
-  const vePreventa = can(user, "preventa");
+  const verPreventas = vePreventa(user);
   // aviso de cierre de caja: solo administradores con la pestaña (Joel y Mel)
   const veCierres = user.role === "ADMIN" && can(user, "caja");
   const vePedidos = can(user, "pedidos");
@@ -61,7 +61,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     getCounts(),
     getVentas({ desde: desdeVentas, hasta: mes.hasta, persona: verTodas ? undefined : user.alias }),
     apruebaVacaciones ? contarPendientesVacaciones() : Promise.resolve(0),
-    vePreventa ? getPendientes() : Promise.resolve([]),
+    verPreventas ? getPendientes() : Promise.resolve([]),
     veCierres ? cierresSinVer(user.id) : Promise.resolve([]),
     veCierres ? contarPendientesCF() : Promise.resolve(0),
     vePedidos ? getAvisosWix() : Promise.resolve(null),
@@ -212,7 +212,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <p className="text-sm">
               <b className="text-emerald-800">Hay stock para {clientes} preventa(s) pendiente(s).</b>{" "}
               <Link href="/preventa" className="font-medium text-rose-deep hover:underline">
-                Entregar →
+                {can(user, "preventa") ? "Entregar →" : "Ver →"}
               </Link>
             </p>
           </Card>
