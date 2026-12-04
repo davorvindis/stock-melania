@@ -96,6 +96,11 @@ export function TarjetaPedidosEnEspera({ pedidos }: { pedidos: PedidoEnEspera[] 
                   <span className="text-xs text-soft">{dias === 0 ? "desde hoy" : `hace ${dias} día${dias === 1 ? "" : "s"}`} · {p.hold_by}</span>
                 </div>
                 <div className="text-sm">{p.hold_reason}</div>
+                {p.todoIngreso && (
+                  <div className="mt-1 text-xs font-semibold text-emerald-900">
+                    Ya entró todo lo que esperaba: completá el paquete, quitá la espera y avisale a la clienta (o despachalo).
+                  </div>
+                )}
                 {p.esperados.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     {p.esperados.map((e) => (

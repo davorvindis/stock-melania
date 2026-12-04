@@ -23,6 +23,7 @@ export type PedidoEnEspera = {
   location: { id: string; name: string } | null;
   esperados: ProductoEsperado[];
   yaIngreso: boolean; // entró al menos uno de los productos esperados
+  todoIngreso: boolean; // entraron todos los productos esperados: ya se le puede avisar a la clienta
 };
 
 export async function getPedidosEnEspera(): Promise<PedidoEnEspera[]> {
@@ -35,9 +36,9 @@ export async function getPedidosEnEspera(): Promise<PedidoEnEspera[]> {
     .in("state", [...ESTADOS_CON_ESPERA])
     .order("hold_since");
   if (error) throw new Error(error.message);
-  const pedidos = (data ?? []) as unknown as (Omit<PedidoEnEspera, "esperados" | "yaIngreso"> & { hold_products: string[] })[];
+  const pedidos = (data ?? []) as unknown as (Omit<PedidoEnEspera, "esperados" | "yaIngreso" | "todoIngreso"> & { hold_products: string[] })[];
   const ids = [...new Set(pedidos.flatMap((p) => p.hold_products ?? []))];
-  if (ids.length === 0) return pedidos.map((p) => ({ ...p, esperados: [], yaIngreso: false }));
+  if (ids.length === 0) return pedidos.map((p) => ({ ...p, esperados: [], yaIngreso: false, todoIngreso: false }));
 
   const desde = pedidos.reduce((m, p) => (p.hold_since < m ? p.hold_since : m), pedidos[0].hold_since);
   const [prods, movs, disp] = await Promise.all([
@@ -65,6 +66,11 @@ export async function getPedidosEnEspera(): Promise<PedidoEnEspera[]> {
         .reduce((s, d) => s + Math.max(0, Number(d.available)), 0);
       return { id: pid, name: nombre.get(pid) ?? "Producto", ingreso, disponible };
     });
-    return { ...p, esperados, yaIngreso: esperados.some((e) => e.ingreso > 0) };
+    return { ...p, esperados, yaIngreso: esperados.some((e) => e.ingreso > 0), todoIngreso: esperados.length > 0 && esperados.every((e) => e.ingreso > 0) };
   });
+}
+
+// pedidos en espera en los que ya entró todo lo que esperaban (para avisar a la clienta / despachar)
+export async function getEsperaCompleta(): Promise<Set<string>> {
+  return new Set((await getPedidosEnEspera()).filter((p) => p.todoIngreso).map((p) => p.id));
 }

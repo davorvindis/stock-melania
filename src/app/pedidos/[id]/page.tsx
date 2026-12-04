@@ -433,7 +433,12 @@ export default async function PedidoPage({ params, searchParams }: { params: Pro
 
       {puedeEntregar && (
         <Card className="mt-3 border-emerald-200 bg-emerald-50">
-          {esRetiro && (
+          {esRetiro && p.hold_since && !p.customer_notified_at && !espera?.todoIngreso && (
+            <div className="mb-3 rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-violet-900">
+              ⏸ <b>En espera:</b> todavía no hay que avisarle a la clienta. Cuando entre todo lo que espera, el pedido vuelve a pedir el aviso.
+            </div>
+          )}
+          {esRetiro && !(p.hold_since && !p.customer_notified_at && !espera?.todoIngreso) && (
             <div className={`mb-3 rounded-lg border px-3 py-2 text-sm ${p.customer_notified_at ? "border-emerald-200 bg-white" : esDemorado(p.processed_at, feriados) ? "border-red-300 bg-red-50" : "border-amber-300 bg-amber-50"}`}>
               {p.customer_notified_at ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">

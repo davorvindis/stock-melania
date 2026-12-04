@@ -8,6 +8,7 @@ import { Card, Flash, PageTitle, input, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { esDemorado } from "@/lib/pedidos-listos";
 import { getFeriados } from "@/lib/feriados";
+import { getEsperaCompleta } from "@/lib/pedidos-espera";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +33,13 @@ const sinTerminar = (p: { wix_status: string | null; number: string | null }) =>
 const numeroPedido = (p: { wix_status: string | null; number: string | null }) => (sinTerminar(p) && (!p.number || p.number === "0") ? "Sin N°" : `#${p.number}`);
 
 // armado y todavía en el local: para retirar (¿se avisó a la clienta?) o por enviar
-function avisoListo(p: PedidoWix, feriados: Set<string>) {
+function avisoListo(p: PedidoWix, feriados: Set<string>, esperaCompleta: Set<string>) {
   if (p.state !== "PROCESSED" || p.delivery_status || p.channel_type === "POS") return null;
   // en espera: no se avisa como demorado (el motivo se muestra aparte)
   const dem = !p.hold_since && esDemorado(p.processed_at, feriados);
   if (metodoEntrega(p).clave === "RETIRO") {
+    // en espera: se avisa recién cuando entró todo lo que esperaba
+    if (p.hold_since && !p.customer_notified_at && !esperaCompleta.has(p.id)) return null;
     return p.customer_notified_at ? (
       <div className="text-xs text-emerald-800">✅ Avisada por {p.customer_notified_by}</div>
     ) : (
@@ -51,7 +54,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const estado = sp.estado ?? "pendientes";
   const pagina = Math.max(1, Number.parseInt(sp.pagina ?? "1", 10) || 1);
-  const [{ pedidos, total, porEntrega }, sinDescontar, feriados] = await Promise.all([
+  const [{ pedidos, total, porEntrega }, sinDescontar, feriados, esperaCompleta] = await Promise.all([
     getPedidosWix({
       estado: estado === "todos" ? undefined : estado,
       canal: sp.canal,
@@ -64,6 +67,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
     }),
     contarSinDescontar(),
     getFeriados(),
+    getEsperaCompleta().catch(() => new Set<string>()),
   ]);
   const paginas = Math.max(1, Math.ceil(total / PEDIDOS_POR_PAGINA));
   const href = (patch: Partial<SP>) => {
@@ -156,7 +160,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             {p.processed_by && <div className="text-xs text-soft">Procesó: {p.processed_by}</div>}
             {p.delivered_by && <div className="text-xs text-soft">{p.delivery_status === "PICKED_UP" ? "Entregó" : "Despachó"}: {p.delivered_by}</div>}
             {demorado(p, feriados) && <div className="text-xs font-medium text-red-700">Pagado hace más de 3 días hábiles sin procesar</div>}
-            {avisoListo(p, feriados)}
+            {avisoListo(p, feriados, esperaCompleta)}
             {badgeEspera(p)}
             {badgePagoParcial(p)}
             {p.review_reason && <div className="text-xs font-medium text-amber-800">⚠ {p.review_reason}</div>}
@@ -200,7 +204,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   <td className={td}>
                     {badgeEstado(p)}
                     {demorado(p, feriados) && <div className="text-xs font-medium text-red-700">+3 días hábiles sin procesar</div>}
-                    {avisoListo(p, feriados)}
+                    {avisoListo(p, feriados, esperaCompleta)}
                     {badgeEspera(p)}
                     {badgePagoParcial(p)}
                   </td>
