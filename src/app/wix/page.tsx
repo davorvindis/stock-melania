@@ -5,8 +5,10 @@ import { getSaludWix } from "@/lib/wix/salud";
 import { PanelSaludWix } from "@/components/salud-wix";
 import { wixConfigurado } from "@/lib/wix/client";
 import { contarEventos, getEventosWix, resumenEquivalenciasWix } from "@/lib/wix/queries";
-import { cambiarOpcionesWix, cambiarPulsador, conciliarStockWix, mapearCatalogoWix, probarConexionWix, publicarTodoElStock, reintentarEvento, sincronizarAhora } from "@/lib/wix/actions";
-import { fmtDateTime } from "@/lib/types";
+import { cambiarOpcionesWix, cambiarPulsador, guardarCupoWeb, quitarCupoWeb, conciliarStockWix, mapearCatalogoWix, probarConexionWix, publicarTodoElStock, reintentarEvento, sincronizarAhora } from "@/lib/wix/actions";
+import { getCuposVigentes } from "@/lib/wix/cupos";
+import { db } from "@/lib/db";
+import { fmtDateTime, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, Stat, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -18,7 +20,27 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
   await requireSection("wix");
   await requireRole("ADMIN");
   const sp = await searchParams;
-  const [s, eventos, conteo, eq, salud] = await Promise.all([getWixSettings(), getEventosWix(), contarEventos(), resumenEquivalenciasWix(), getSaludWix()]);
+  const [s, eventos, conteo, eq, salud, cupos] = await Promise.all([getWixSettings(), getEventosWix(), contarEventos(), resumenEquivalenciasWix(), getSaludWix(), getCuposVigentes()]);
+  // nombre del producto, lo que muestra Wix en el SKU del cupo y cuántos SKU más quedan en 0
+  const infoCupo = new Map<string, { nombre: string; enWix: number | null; otros: number }>();
+  if (cupos.length) {
+    const pids = cupos.map((c) => c.product_id);
+    const [prods, lineas] = await Promise.all([
+      db().from("products").select("id, name").in("id", pids),
+      db().from("channel_sku_lines").select("product_id, sku:channel_skus(external_sku, active, publish_stock, wix_last_qty)").in("product_id", pids),
+    ]);
+    for (const c of cupos) {
+      const ls = ((lineas.data ?? []) as unknown as { product_id: string; sku: { external_sku: string; active: boolean; publish_stock: boolean; wix_last_qty: number | null } | null }[]).filter(
+        (l) => l.product_id === c.product_id && l.sku?.active && l.sku.publish_stock
+      );
+      const propio = ls.find((l) => l.sku!.external_sku.toUpperCase() === c.sku.toUpperCase());
+      infoCupo.set(c.product_id, {
+        nombre: (prods.data ?? []).find((p) => p.id === c.product_id)?.name ?? "Producto",
+        enWix: propio?.sku?.wix_last_qty != null ? Number(propio.sku.wix_last_qty) : null,
+        otros: ls.length - (propio ? 1 : 0),
+      });
+    }
+  }
   const configurado = wixConfigurado();
   const pausados = conteo.PAUSED ?? 0;
 
@@ -129,6 +151,62 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
           </dl>
         </Card>
       </div>
+
+
+      <Card className="mt-4">
+        <h2 className="mb-1 font-semibold">Cupo web de lanzamiento</h2>
+        <p className="mb-3 text-sm text-soft">
+          Para lanzamientos con poco stock para la web (ej. la landing de Monodosis 1 y 2): Wix muestra como máximo el cupo y <b>solo en ese SKU</b>, aunque en el Depósito haya más (lo demás queda para la preventa). Los combos, kits y packs que llevan ese producto quedan <b>en 0</b> mientras el cupo esté activo. Cada venta de la web (desde que se creó el cupo) lo va bajando; si se cancela o reembolsa, vuelve.
+        </p>
+        {cupos.length > 0 && (
+          <div className="mb-4 space-y-3">
+            {cupos.map((c) => {
+              const i = infoCupo.get(c.product_id);
+              return (
+                <div key={c.product_id} className="rounded-xl border border-line p-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-semibold">{i?.nombre} <span className="font-mono text-xs text-soft">· {c.sku}</span></p>
+                    <p className="text-xs text-soft">Desde {fmtDateTime(c.desde)} · {c.actor}</p>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <Stat label="Cupo" value={fmtQty(c.cupo)} />
+                    <Stat label="Vendido por la web" value={fmtQty(c.vendido)} />
+                    <Stat label="Queda del cupo" value={fmtQty(c.restante)} alert={c.restante === 0} />
+                    <Stat label="Wix muestra ahora" value={i?.enWix != null ? fmtQty(i.enWix) : "—"} />
+                  </div>
+                  {i && i.otros > 0 && <p className="mt-2 text-xs text-soft">Otros {i.otros} SKU de Wix con este producto (combos, kits, packs) quedan en 0.</p>}
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <form action={guardarCupoWeb} className="flex items-end gap-2">
+                      <input type="hidden" name="sku" value={c.sku} />
+                      <div>
+                        <label className={label}>Cambiar cupo</label>
+                        <input name="cupo" type="number" min={0} step={1} defaultValue={c.cupo} className={`${input} w-32`} required />
+                      </div>
+                      <SubmitButton className={btn}>Guardar</SubmitButton>
+                    </form>
+                    <form action={quitarCupoWeb}>
+                      <input type="hidden" name="producto" value={c.product_id} />
+                      <SubmitButton className={`${btn} text-red-700`} confirmar="¿Quitar el cupo? Wix va a mostrar TODO el disponible de este producto, también en combos y kits.">Quitar cupo</SubmitButton>
+                    </form>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <form action={guardarCupoWeb} className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className={label}>SKU de Wix que recibe el stock</label>
+            <input name="sku" className={`${input} w-56 font-mono`} placeholder="MEL-MONOD-1-2" required />
+          </div>
+          <div>
+            <label className={label}>Cupo (unidades del producto)</label>
+            <input name="cupo" type="number" min={0} step={1} className={`${input} w-32`} placeholder="4000" required />
+          </div>
+          <SubmitButton className={btn}>Crear cupo</SubmitButton>
+        </form>
+        <p className="mt-2 text-xs text-soft">Creá el cupo <b>antes</b> de cargar el ingreso. Si ya existe un cupo para ese producto, se actualiza la cantidad (lo vendido se sigue contando desde la misma fecha).</p>
+      </Card>
 
       <Card className="mt-4">
         <h2 className="mb-2 font-semibold">Últimos eventos</h2>

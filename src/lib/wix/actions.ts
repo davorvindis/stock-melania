@@ -23,6 +23,7 @@ import {
   sincronizarFulfillments,
   sincronizarSeguimientos,
 } from "./processor";
+import { getCupos, guardarCupos } from "./cupos";
 
 function volverConError(path: string, msg: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
@@ -364,4 +365,60 @@ export async function reintentarEvento(formData: FormData) {
   const r = await procesarEvento(id);
   if (r.startsWith("error:")) volverConError("/wix", r.slice(6));
   volverOk("/wix", `Evento procesado (${r})`);
+}
+
+// ── Cupo web de lanzamiento (solo ADMIN) ────────────────────────────
+// tope de un producto en Wix, publicado solo en un SKU (ej. la landing); combos y kits en 0
+
+async function republicar(productId: string) {
+  const q = await db().from("wix_sync_queue").upsert({ product_id: productId, queued_at: new Date().toISOString() });
+  if (q.error) throw new Error(q.error.message);
+  after(() => publicarInventario().catch(() => {}));
+}
+
+export async function guardarCupoWeb(formData: FormData) {
+  const user = await requireRole("ADMIN");
+  const sku = String(formData.get("sku") ?? "").trim();
+  const cupo = Number(String(formData.get("cupo") ?? "").replace(/\./g, "").replace(",", "."));
+  if (!sku) volverConError("/wix", "Indicá el SKU de Wix que recibe el stock");
+  if (!Number.isInteger(cupo) || cupo < 0) volverConError("/wix", "El cupo tiene que ser un número entero (0 o más)");
+  const eq = await db()
+    .from("channel_skus")
+    .select("id, external_sku, active, publish_stock, lines:channel_sku_lines(product_id, quantity)")
+    .ilike("external_sku", sku)
+    .maybeSingle();
+  if (eq.error) volverConError("/wix", eq.error.message);
+  if (!eq.data || !eq.data.active) volverConError("/wix", `No hay una equivalencia activa con el SKU ${sku}`);
+  if (!eq.data.publish_stock) volverConError("/wix", `El SKU ${eq.data.external_sku} no publica stock`);
+  const lineas = (eq.data.lines ?? []) as { product_id: string; quantity: number }[];
+  if (lineas.length !== 1) volverConError("/wix", "El cupo va en un SKU de un solo producto (no un combo)");
+  const productId = lineas[0].product_id;
+  const ahora = new Date().toISOString();
+  try {
+    const cupos = await getCupos();
+    const previo = cupos.find((c) => c.product_id === productId);
+    const nuevo = { product_id: productId, sku: eq.data.external_sku, cupo, desde: previo?.desde ?? ahora, actor: user.alias, updated_at: ahora };
+    await guardarCupos([...cupos.filter((c) => c.product_id !== productId), nuevo], user.alias);
+    await db().from("audit_logs").insert({ actor: user.alias, action: "wix:cupo_web", entity: "products", entity_id: productId, detail: { sku: nuevo.sku, cupo, previo: previo?.cupo ?? null, desde: nuevo.desde } });
+    await republicar(productId);
+  } catch (e) {
+    volverConError("/wix", (e as Error).message);
+  }
+  volverOk("/wix", `Cupo web guardado: ${eq.data.external_sku} hasta ${cupo.toLocaleString("es-AR")}. Wix se actualiza en unos segundos.`);
+}
+
+export async function quitarCupoWeb(formData: FormData) {
+  const user = await requireRole("ADMIN");
+  const id = uuid.safeParse(String(formData.get("producto") ?? ""));
+  if (!id.success) volverConError("/wix", "Producto inválido");
+  try {
+    const cupos = await getCupos();
+    const previo = cupos.find((c) => c.product_id === id.data);
+    await guardarCupos(cupos.filter((c) => c.product_id !== id.data), user.alias);
+    await db().from("audit_logs").insert({ actor: user.alias, action: "wix:cupo_web_quitado", entity: "products", entity_id: id.data, detail: { sku: previo?.sku ?? null, cupo: previo?.cupo ?? null } });
+    await republicar(id.data);
+  } catch (e) {
+    volverConError("/wix", (e as Error).message);
+  }
+  volverOk("/wix", "Cupo quitado: Wix vuelve a mostrar todo el disponible de ese producto (también en combos y kits).");
 }

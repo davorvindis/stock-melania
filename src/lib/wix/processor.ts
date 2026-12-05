@@ -17,6 +17,7 @@ import {
   type PedidoNormalizado,
   type WixOrder,
 } from "./client";
+import { aplicarCupos, mapaCupos } from "./cupos";
 
 // Reglas de la integración. Cada evento (webhook o polling) termina en
 // "reconciliar el pedido con su estado actual en Wix": se vuelve a leer el
@@ -498,6 +499,7 @@ export async function publicarInventario(todo = false): Promise<{ skus: number; 
   // disponible en Depósito de todos los productos involucrados
   const pids = [...new Set(lista.flatMap((e) => e.lines.map((l) => l.product_id)))];
   const disp = pids.length ? await disponiblePublicable(s, pids) : new Map<string, number>();
+  const cupos = await mapaCupos(); // lanzamientos: tope por producto y solo en un SKU
   const version = s.catalog_version ?? (await getCatalogVersion());
   let skus = 0;
   let errores = 0;
@@ -509,7 +511,7 @@ export async function publicarInventario(todo = false): Promise<{ skus: number; 
     const items: { inventoryItemId: string; quantity: number; id: string }[] = [];
     for (const e of lista) {
       if (!e.wix_inventory_item_id || (e.wix_tracked !== true && !s.enable_tracking)) { omitidos++; continue; }
-      items.push({ inventoryItemId: e.wix_inventory_item_id, quantity: disponibleSku(e, disp), id: e.id });
+      items.push({ inventoryItemId: e.wix_inventory_item_id, quantity: aplicarCupos(e, disponibleSku(e, disp), cupos), id: e.id });
     }
     for (let i = 0; i < items.length; i += 500) {
       const lote = items.slice(i, i + 500);
@@ -530,7 +532,7 @@ export async function publicarInventario(todo = false): Promise<{ skus: number; 
       // sin "activar seguimiento", solo se publica a productos que ya lo tienen (V1 manda trackQuantity:true siempre)
       if (!e.wix_product_id || !e.wix_variant_id || (e.wix_tracked !== true && !s.enable_tracking)) { omitidos++; continue; }
       const l = porProducto.get(e.wix_product_id) ?? [];
-      l.push({ eq: e, quantity: disponibleSku(e, disp) });
+      l.push({ eq: e, quantity: aplicarCupos(e, disponibleSku(e, disp), cupos) });
       porProducto.set(e.wix_product_id, l);
     }
     // tope de tiempo por corrida (la función corta a los 60 s): lo que no entra queda en cola para la próxima.
@@ -675,6 +677,7 @@ export async function conciliarInventario(actor = ACTOR): Promise<{ revisados: n
   if (eqs.error) throw new Error(eqs.error.message);
   const lista = (eqs.data ?? []) as unknown as Eq[];
   const disp = await disponiblePublicable(s);
+  const cupos = await mapaCupos();
 
   let revisados = 0;
   const difs: { sku: string; wix: number | null; melania: number }[] = [];
@@ -687,7 +690,7 @@ export async function conciliarInventario(actor = ACTOR): Promise<{ revisados: n
     // se reencola para volver a fijar la cantidad con seguimiento
     if (w.tracked !== true && !(s.enable_tracking || e.wix_tracked === true)) continue;
     revisados++;
-    const nuestro = disponibleSku(e, disp);
+    const nuestro = aplicarCupos(e, disponibleSku(e, disp), cupos);
     if (w.tracked !== true || w.quantity !== nuestro) {
       difs.push({ sku: e.external_sku, wix: w.quantity, melania: nuestro });
       for (const l of e.lines) reencolar.add(l.product_id);
