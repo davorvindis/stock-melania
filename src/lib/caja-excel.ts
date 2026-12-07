@@ -52,6 +52,7 @@ function hojaDia(wb: ExcelJS.Workbook, c: Cierre) {
     ["MAYORISTA", t.mayorista], ["MINORISTA", t.minorista],
     ["GASTOS LOCAL", t.gastos], ["CAJA CHICA (EFECTIVO TOTAL)", t.cajaChica], ["USD", t.usd || null],
     ["Ingreso de dinero", t.ingresosDinero || null], ["CAJA INICIAL", c.opening_cash], ["SOBRAN", c.surplus || null],
+    ["DE CAJA FUERTE", t.deCajaFuerte || null], ["A CAJA FUERTE", t.aCajaFuerte || null],
     ...CONTADORES.map((k) => [k.label.toUpperCase(), c.counters?.[k.key] ?? null] as [string, string | null]),
   ];
   resumen.forEach(([k, v], i) => {

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { can, requireSection } from "./auth";
 import { hoyAR } from "./backup";
+import { respaldarMes } from "./caja-excel";
 
 const BACK = "/caja/fuerte";
 function volverConError(msg: string): never {
@@ -74,4 +75,45 @@ export async function revisarMovimientoCF(formData: FormData) {
   });
   if (error) volverConError(error.message);
   volverOk(aprobar ? "Aprobado: el saldo de la caja fuerte se actualizó" : "Rechazado: no cambia el saldo");
+}
+
+const traspasoSchema = z.object({
+  sentido: z.enum(["A_CAJA_CHICA", "DE_CAJA_CHICA"]),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Falta la fecha"),
+  monto: z.coerce.number().positive("El monto debe ser mayor a 0"),
+  notas: z.string().trim().max(500).optional(),
+});
+
+// Joel, Mel o Yura pasan plata de la caja fuerte a la caja chica (o al revés).
+// No espera aprobación: queda registrado al instante con quién lo hizo, y la caja chica
+// del cierre de ese día lo suma o resta.
+export async function traspasarCajaChica(formData: FormData) {
+  const user = await requireSection("caja");
+  const parsed = traspasoSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) volverConError(parsed.error.issues[0].message);
+  const d = parsed.data;
+  if (d.fecha > hoyAR()) volverConError("La fecha no puede ser futura");
+  const { error } = await db().rpc("vault_petty_transfer", {
+    p_direction: d.sentido,
+    p_date: d.fecha,
+    p_amount: d.monto,
+    p_actor: user.alias,
+    p_note: d.notas ?? "",
+  });
+  if (error) volverConError(error.message);
+  // si el cierre de ese día ya estaba enviado, el respaldo en Excel del mes queda al día
+  const { data: cierre } = await db().from("cash_closings").select("status").eq("closing_date", d.fecha).maybeSingle();
+  if (cierre?.status === "ENVIADO") {
+    try {
+      await respaldarMes(d.fecha);
+    } catch {
+      // el respaldo se rehace en el próximo envío
+    }
+  }
+  const monto = d.monto.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+  volverOk(
+    d.sentido === "A_CAJA_CHICA"
+      ? `Listo: ${monto} pasaron de la caja fuerte a la caja chica`
+      : `Listo: ${monto} volvieron de la caja chica a la caja fuerte`
+  );
 }

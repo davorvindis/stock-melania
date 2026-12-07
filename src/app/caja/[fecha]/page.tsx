@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSection } from "@/lib/auth";
 import { cajaInicialSugerida, getCierre, marcarVisto } from "@/lib/caja";
+import { traspasosCajaChica } from "@/lib/caja-fuerte";
 import { hoyAR } from "@/lib/backup";
 import { fmtDateTime } from "@/lib/types";
 import { Flash, PageTitle } from "@/components/ui";
@@ -25,7 +26,7 @@ export default async function CierreDia({
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(fecha))) notFound();
   if (fecha > hoyAR()) notFound();
 
-  const [cierre, sugerida] = await Promise.all([getCierre(fecha), cajaInicialSugerida(fecha)]);
+  const [cierre, sugerida, traspasos] = await Promise.all([getCierre(fecha), cajaInicialSugerida(fecha), traspasosCajaChica(fecha, fecha)]);
   // Joel y Mel: abrir el cierre enviado apaga el aviso
   if (cierre?.status === "ENVIADO" && user.role === "ADMIN") await marcarVisto(cierre.id, user.id);
 
@@ -52,6 +53,7 @@ export default async function CierreDia({
         key={cierre?.updated_at ?? "nuevo"}
         fecha={fecha}
         enviado={cierre?.status === "ENVIADO"}
+        traspaso={traspasos.get(fecha)}
         sugerida={sugerida}
         inicial={{
           opening_cash: cierre ? cierre.opening_cash : 0,

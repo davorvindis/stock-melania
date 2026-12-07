@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { can, requireSection } from "@/lib/auth";
-import { getCajaFuerte, type MovimientoCF } from "@/lib/caja-fuerte";
-import { revisarMovimientoCF } from "@/lib/caja-fuerte-actions";
+import { esTraspaso, getCajaFuerte, sumaAlSaldo, type MovimientoCF } from "@/lib/caja-fuerte";
+import { revisarMovimientoCF, traspasarCajaChica } from "@/lib/caja-fuerte-actions";
 import { hoyAR } from "@/lib/backup";
 import { dolares, pesos } from "@/lib/caja-calc";
 import { fmtDateTime } from "@/lib/types";
@@ -19,7 +19,17 @@ const ESTADO: Record<MovimientoCF["status"], string> = {
   RECHAZADO: "bg-stone-200 text-stone-700",
 };
 const titulo = (m: MovimientoCF) =>
-  m.kind === "RETIRO" ? `Retiro ${m.scope === "TOTAL" ? "total" : "parcial"}` : "Ingreso manual";
+  m.kind === "RETIRO"
+    ? `Retiro ${m.scope === "TOTAL" ? "total" : "parcial"}`
+    : m.kind === "A_CAJA_CHICA"
+      ? "Pasó a caja chica"
+      : m.kind === "DE_CAJA_CHICA"
+        ? "Volvió de caja chica"
+        : "Ingreso manual";
+const quien = (m: MovimientoCF) =>
+  !m.person || esTraspaso(m.kind) ? "" : ` · ${m.kind === "RETIRO" ? "retiró" : "trajo"} ${m.person}`;
+const campo =
+  "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base focus:border-blush focus:outline-none focus:ring-2 focus:ring-blush-100";
 
 export default async function CajaFuertePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const user = await requireSection("caja");
@@ -40,7 +50,8 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
       <Flash ok={sp.ok} error={sp.error} />
       <p className="mb-4 text-sm text-soft">
         Solo efectivo, en pesos y en dólares. Suma lo que en los cierres enviados figura con &quot;¿Dónde ingresó el dinero?&quot; = Caja
-        fuerte, y los ingresos manuales; resta los retiros. Todo retiro o ingreso cuenta recién cuando lo aprueban Joel o Mel.
+        fuerte, y los ingresos manuales; resta los retiros. Todo retiro o ingreso cuenta recién cuando lo aprueban Joel o Mel. Los
+        pases a caja chica (y lo que vuelve de ella) cuentan al instante y quedan con el usuario de quien lo hizo.
       </p>
 
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -78,7 +89,7 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
                     <b>{titulo(m)}</b> · {dmy(m.movement_date)}
-                    {m.person ? ` · ${m.kind === "RETIRO" ? "retiró" : "trajo"} ${m.person}` : ""}
+                    {quien(m)}
                   </span>
                   <b className="text-lg">{plata(m.amount, m.currency)}</b>
                 </div>
@@ -109,6 +120,39 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
         </Card>
       )}
 
+      <details id="traspaso" className="mb-4 rounded-xl border border-blush-100 bg-white p-4">
+        <summary className="cursor-pointer font-semibold text-rose-deep">⇄ Pasar a caja chica (o devolver a la caja fuerte)</summary>
+        <form action={traspasarCajaChica} className="mt-4 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium text-ink">¿Qué movés? *</label>
+              <select name="sentido" required className={campo}>
+                <option value="A_CAJA_CHICA">De la caja fuerte a la caja chica</option>
+                <option value="DE_CAJA_CHICA">De la caja chica a la caja fuerte</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-ink">Fecha *</label>
+              <input type="date" name="fecha" defaultValue={hoyAR()} max={hoyAR()} required className={campo} />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-ink">Monto en pesos *</label>
+              <input type="number" name="monto" min="1" step="any" inputMode="decimal" required className={campo} />
+              <p className="mt-1 text-xs text-soft">En la caja fuerte: {pesos(cf.saldo.ARS)}</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium text-ink">¿Para qué? *</label>
+              <input name="notas" required placeholder="ej. pagar flete, autorizó Joel" className={campo} />
+            </div>
+          </div>
+          <SubmitButton className="rounded-lg bg-rose-deep px-5 py-2.5 font-semibold text-white hover:bg-rose-deeper">Registrar traspaso</SubmitButton>
+          <p className="text-xs text-soft">
+            Solo pesos. Cuenta al instante, sin esperar aprobación, y queda registrado con tu usuario. La caja chica del cierre de ese
+            día lo suma (o lo resta) sola: no lo cargues también como ingreso de dinero ni como gasto.
+          </p>
+        </form>
+      </details>
+
       <details className="mb-4 rounded-xl border border-blush-100 bg-white p-4" open={cf.pendientesAprobar.length === 0}>
         <summary className="cursor-pointer font-semibold text-rose-deep">+ Registrar retiro o ingreso</summary>
         <div className="mt-4">
@@ -124,17 +168,19 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span>
                   <b>{dmy(h.fecha)}</b> · {titulo(h.m)}
-                  {h.m.person ? ` · ${h.m.kind === "RETIRO" ? "retiró" : "trajo"} ${h.m.person}` : ""}{" "}
-                  <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${ESTADO[h.m.status]}`}>{h.m.status.toLowerCase()}</span>
+                  {quien(h.m)}{" "}
+                  {!esTraspaso(h.m.kind) && (
+                    <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${ESTADO[h.m.status]}`}>{h.m.status.toLowerCase()}</span>
+                  )}
                 </span>
-                <b className={h.m.kind === "RETIRO" ? "text-red-700" : "text-emerald-700"}>
-                  {h.m.kind === "RETIRO" ? "− " : "+ "}
+                <b className={sumaAlSaldo(h.m.kind) ? "text-emerald-700" : "text-red-700"}>
+                  {sumaAlSaldo(h.m.kind) ? "+ " : "− "}
                   {plata(h.m.amount, h.m.currency)}
                 </b>
               </div>
               <div className="text-xs text-soft">
-                Cargó {h.m.requested_by}
-                {h.m.reviewed_by ? ` · ${h.m.status === "APROBADO" ? "aprobó" : "rechazó"} ${h.m.reviewed_by} el ${fmtDateTime(h.m.reviewed_at!)}` : ""}
+                {esTraspaso(h.m.kind) ? `Lo hizo ${h.m.requested_by} el ${fmtDateTime(h.m.requested_at)}` : `Cargó ${h.m.requested_by}`}
+                {h.m.reviewed_by && !esTraspaso(h.m.kind) ? ` · ${h.m.status === "APROBADO" ? "aprobó" : "rechazó"} ${h.m.reviewed_by} el ${fmtDateTime(h.m.reviewed_at!)}` : ""}
                 {h.m.notes ? ` · ${h.m.notes}` : ""}
                 {h.m.review_note ? ` · nota: ${h.m.review_note}` : ""}
               </div>

@@ -5,10 +5,11 @@ import { db } from "./db";
 // Entra: pagos de cierres ENVIADOS con "¿Dónde ingresó el dinero?" = Caja fuerte
 //        (columna Efectivo en pesos, columna Pago USD en dólares) + ingresos manuales aprobados.
 // Sale: retiros aprobados. Lo pendiente de aprobación se muestra aparte.
+// Traspasos con la caja chica (solo pesos, sin aprobación): A_CAJA_CHICA resta, DE_CAJA_CHICA suma.
 
 export type MovimientoCF = {
   id: string;
-  kind: "RETIRO" | "INGRESO";
+  kind: "RETIRO" | "INGRESO" | "A_CAJA_CHICA" | "DE_CAJA_CHICA";
   scope: "TOTAL" | "PARCIAL" | null;
   movement_date: string;
   amount: number;
@@ -22,6 +23,9 @@ export type MovimientoCF = {
   reviewed_at: string | null;
   review_note: string | null;
 };
+
+export const esTraspaso = (k: MovimientoCF["kind"]) => k === "A_CAJA_CHICA" || k === "DE_CAJA_CHICA";
+export const sumaAlSaldo = (k: MovimientoCF["kind"]) => k === "INGRESO" || k === "DE_CAJA_CHICA";
 
 export type EntradaCierre = { fecha: string; cliente: string | null; ars: number; usd: number };
 
@@ -52,7 +56,7 @@ export async function getCajaFuerte() {
     saldo.USD += e.usd;
   }
   for (const m of movimientos) {
-    if (m.status === "APROBADO") saldo[m.currency] += m.kind === "INGRESO" ? m.amount : -m.amount;
+    if (m.status === "APROBADO") saldo[m.currency] += sumaAlSaldo(m.kind) ? m.amount : -m.amount;
     if (m.status === "PENDIENTE" && m.kind === "RETIRO") pendiente[m.currency] += m.amount;
   }
   return {
@@ -68,4 +72,26 @@ export async function getCajaFuerte() {
 export async function contarPendientesCF() {
   const { count } = await db().from("cash_vault_movements").select("id", { count: "exact", head: true }).eq("status", "PENDIENTE");
   return count ?? 0;
+}
+
+// traspasos caja fuerte ⇄ caja chica por fecha: entra = vino de la caja fuerte, sale = volvió a la caja fuerte
+export type Traspaso = { entra: number; sale: number };
+export async function traspasosCajaChica(desde?: string, hasta?: string): Promise<Map<string, Traspaso>> {
+  let q = db()
+    .from("cash_vault_movements")
+    .select("kind, movement_date, amount")
+    .in("kind", ["A_CAJA_CHICA", "DE_CAJA_CHICA"])
+    .eq("status", "APROBADO");
+  if (desde) q = q.gte("movement_date", desde);
+  if (hasta) q = q.lte("movement_date", hasta);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const map = new Map<string, Traspaso>();
+  for (const m of data ?? []) {
+    const t = map.get(m.movement_date) ?? { entra: 0, sale: 0 };
+    if (m.kind === "A_CAJA_CHICA") t.entra += Number(m.amount);
+    else t.sale += Number(m.amount);
+    map.set(m.movement_date, t);
+  }
+  return map;
 }

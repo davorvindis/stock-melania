@@ -48,11 +48,13 @@ export function CierreEditor({
   inicial,
   sugerida,
   enviado,
+  traspaso = { entra: 0, sale: 0 },
 }: {
   fecha: string;
   inicial: CierreInicial;
   sugerida: { monto: number; desde: string | null };
   enviado: boolean;
+  traspaso?: { entra: number; sale: number };
 }) {
   const [lineas, setLineas] = useState<Linea[]>(() => {
     const l = inicial.lines.map((x) => ({
@@ -93,7 +95,7 @@ export function CierreEditor({
     const expenses: GastoCaja[] = gastos.map((g) => ({ amount: num(g.amount), currency: g.currency, description: g.description, from_petty_cash: g.from_petty_cash }));
     return { opening_cash: num(apertura) ?? 0, surplus: num(sobrante) ?? 0, counters: contadores, tasks: tareas, notes: notas, lines, expenses };
   }, [lineas, gastos, apertura, sobrante, contadores, tareas, notas]);
-  const t = totalesCierre(datos.lines, datos.expenses, datos.opening_cash, datos.surplus);
+  const t = totalesCierre(datos.lines, datos.expenses, datos.opening_cash, datos.surplus, traspaso);
 
   const setLinea = (key: number, c: Partial<Linea>) => {
     setCambios(true);
@@ -264,8 +266,17 @@ export function CierreEditor({
           <div className="mt-2 text-sm">
             <Fila label="+ Ingresos de dinero" valor={pesos(t.ingresosDinero)} />
             <Fila label="− Gastos pagados con la caja" valor={pesos(t.gastosCaja)} />
+            {t.deCajaFuerte ? <Fila label="+ Vino de la caja fuerte" valor={pesos(t.deCajaFuerte)} /> : null}
+            {t.aCajaFuerte ? <Fila label="− Volvió a la caja fuerte" valor={pesos(t.aCajaFuerte)} /> : null}
             <Fila label="= Efectivo total en caja" valor={pesos(t.cajaChica)} fuerte />
           </div>
+          <p className="mt-2 text-xs text-soft">
+            Para sacar plata de la caja fuerte (o guardar en ella) usá{" "}
+            <a href="/caja/fuerte#traspaso" className="text-rose-deep hover:underline">
+              Caja fuerte → Pasar a caja chica
+            </a>
+            : se suma acá solo.
+          </p>
         </section>
       </div>
 

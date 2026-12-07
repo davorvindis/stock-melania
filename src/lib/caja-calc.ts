@@ -3,6 +3,7 @@
 //  - CIERRE TOTAL (ventas) = efectivo + posnet + link MP + transferencia (los USD van aparte)
 //  - "Ingresos de dinero" entran a la caja chica pero no son venta
 //  - Caja chica = caja inicial + ingresos de dinero − gastos pagados con la caja + sobrante
+//                + lo que vino de la caja fuerte − lo que volvió a la caja fuerte (traspasos de ese día)
 
 export type LineaCaja = {
   kind: "MINORISTA" | "MAYORISTA";
@@ -53,7 +54,13 @@ export const ventaDe = (l: LineaCaja) => n(l.cash) + n(l.posnet) + n(l.mp_link) 
 // todo pago con monto tiene que decir a dónde entró (los ingresos de dinero van a la caja chica)
 export const faltaCuenta = (l: LineaCaja) => ventaDe(l) !== 0 && !(l.account ?? "").trim();
 
-export function totalesCierre(lines: LineaCaja[], expenses: GastoCaja[], opening = 0, surplus = 0) {
+export function totalesCierre(
+  lines: LineaCaja[],
+  expenses: GastoCaja[],
+  opening = 0,
+  surplus = 0,
+  traspaso: { entra: number; sale: number } = { entra: 0, sale: 0 }
+) {
   const suma = (f: (l: LineaCaja) => number, filtro: (l: LineaCaja) => boolean = () => true) =>
     lines.filter(filtro).reduce((s, l) => s + f(l), 0);
   const efectivo = suma((l) => n(l.cash));
@@ -82,7 +89,9 @@ export function totalesCierre(lines: LineaCaja[], expenses: GastoCaja[], opening
     porCuenta: [...porCuenta.entries()].sort((a, b) => b[1] - a[1]),
     gastos, gastosUsd, gastosCaja,
     neto: ventas - gastos,
-    cajaChica: n(opening) + ingresosDinero - gastosCaja + n(surplus),
+    deCajaFuerte: traspaso.entra,
+    aCajaFuerte: traspaso.sale,
+    cajaChica: n(opening) + ingresosDinero - gastosCaja + n(surplus) + traspaso.entra - traspaso.sale,
     pagos: lines.filter((l) => ventaDe(l) || n(l.money_in) || n(l.usd)).length,
     sinCuenta: lines.filter(faltaCuenta).length,
   };

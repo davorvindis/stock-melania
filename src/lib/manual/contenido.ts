@@ -457,6 +457,10 @@ export const MANUAL: Capitulo[] = [
           "Cada retiro o ingreso queda **esperando aprobación** de Joel o Mel. Recién ahí cambia el saldo.",
           solo("Vos aprobás los retiros e ingresos pendientes; también ves el aviso en el Dashboard.", ADMIN),
         ]),
+        A(
+          "Cuando hace falta efectivo para pagar algo (con autorización de Joel o Mel), en **Caja fuerte** tocá **⇄ Pasar a caja chica**. Elegí **De la caja fuerte a la caja chica**, la fecha, el monto en pesos y para qué es, y tocá **Registrar traspaso**. Para guardar plata de la caja chica en la caja fuerte, elegí **De la caja chica a la caja fuerte**. Cuenta **al instante**, sin esperar aprobación, y en el historial queda **quién lo hizo** y cuándo. La caja chica del cierre de ese día lo suma o lo resta sola (**+ Vino de la caja fuerte** / **− Volvió a la caja fuerte**): **no lo cargues también** como ingreso de dinero ni como gasto. Los gastos que pagues con esa plata se cargan como siempre, con \"sale de caja chica\". Solo pesos, y no se puede pasar más de lo que figura en la caja fuerte.",
+          "Pasar plata a la caja chica",
+        ),
       ]),
     ],
   },

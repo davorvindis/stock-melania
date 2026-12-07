@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { totalesCierre, type GastoCaja, type LineaCaja } from "./caja-calc";
+import { traspasosCajaChica, type Traspaso } from "./caja-fuerte";
 
 export type Cierre = {
   id: string;
@@ -18,6 +19,7 @@ export type Cierre = {
   updated_at: string;
   lines: (LineaCaja & { id: string; position: number })[];
   expenses: (GastoCaja & { id: string; position: number })[];
+  traspaso: Traspaso; // caja fuerte ⇄ caja chica ese día
 };
 
 const SELECT =
@@ -33,22 +35,27 @@ const ordenar = (c: Cierre): Cierre => ({
   expenses: [...c.expenses].sort((a, b) => a.position - b.position),
 });
 
+const SIN_TRASPASO: Traspaso = { entra: 0, sale: 0 };
+
 export async function getCierre(fecha: string): Promise<Cierre | null> {
-  const { data, error } = await db().from("cash_closings").select(SELECT).eq("closing_date", fecha).maybeSingle();
+  const [{ data, error }, tr] = await Promise.all([
+    db().from("cash_closings").select(SELECT).eq("closing_date", fecha).maybeSingle(),
+    traspasosCajaChica(fecha, fecha),
+  ]);
   if (error) throw new Error(error.message);
-  return data ? ordenar(data as unknown as Cierre) : null;
+  return data ? { ...ordenar(data as unknown as Cierre), traspaso: tr.get(fecha) ?? SIN_TRASPASO } : null;
 }
 
 export async function getCierres(desde?: string, hasta?: string): Promise<Cierre[]> {
   let q = db().from("cash_closings").select(SELECT).order("closing_date", { ascending: false });
   if (desde) q = q.gte("closing_date", desde);
   if (hasta) q = q.lte("closing_date", hasta);
-  const { data, error } = await q;
+  const [{ data, error }, tr] = await Promise.all([q, traspasosCajaChica(desde, hasta)]);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as unknown as Cierre[]).map(ordenar);
+  return ((data ?? []) as unknown as Cierre[]).map((c) => ({ ...ordenar(c), traspaso: tr.get(c.closing_date) ?? SIN_TRASPASO }));
 }
 
-export const totalesDe = (c: Cierre) => totalesCierre(c.lines, c.expenses, c.opening_cash, c.surplus);
+export const totalesDe = (c: Cierre) => totalesCierre(c.lines, c.expenses, c.opening_cash, c.surplus, c.traspaso);
 
 // caja inicial sugerida = caja chica del último cierre anterior a esa fecha
 export async function cajaInicialSugerida(fecha: string): Promise<{ monto: number; desde: string | null }> {
@@ -60,8 +67,11 @@ export async function cajaInicialSugerida(fecha: string): Promise<{ monto: numbe
     .limit(1)
     .maybeSingle();
   if (!data) return { monto: 0, desde: null };
-  const anterior = await getCierre(data.closing_date);
-  return { monto: anterior ? totalesDe(anterior).cajaChica : 0, desde: data.closing_date };
+  const [anterior, tr] = await Promise.all([getCierre(data.closing_date), traspasosCajaChica(data.closing_date, fecha)]);
+  // traspasos de días sin cierre (entre el cierre anterior y esta fecha) pasan a la caja inicial
+  let entreMedio = 0;
+  for (const [f, t] of tr) if (f > data.closing_date && f < fecha) entreMedio += t.entra - t.sale;
+  return { monto: (anterior ? totalesDe(anterior).cajaChica : 0) + entreMedio, desde: data.closing_date };
 }
 
 // cierres enviados que esta persona todavía no abrió (aviso para Joel y Mel)
