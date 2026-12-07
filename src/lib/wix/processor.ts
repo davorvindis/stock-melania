@@ -427,6 +427,8 @@ type Eq = {
   id: string;
   external_sku: string;
   active: boolean;
+  publish_stock?: boolean;
+  wix_last_qty?: number | null;
   wix_product_id: string | null;
   wix_variant_id: string | null;
   wix_inventory_item_id: string | null;
@@ -480,9 +482,11 @@ export async function publicarInventario(todo = false): Promise<{ skus: number; 
   // equivalencias afectadas
   let eqq = cli
     .from("channel_skus")
-    .select("id, external_sku, active, wix_product_id, wix_variant_id, wix_inventory_item_id, wix_tracked, wix_last_sync_at, lines:channel_sku_lines(product_id, quantity)")
+    .select("id, external_sku, active, publish_stock, wix_last_qty, wix_product_id, wix_variant_id, wix_inventory_item_id, wix_tracked, wix_last_sync_at, lines:channel_sku_lines(product_id, quantity)")
     .eq("active", true)
-    .eq("publish_stock", true); // los MAYORISTA (marcadores internos) no reciben stock
+    // los MAYORISTA (marcadores internos) no reciben stock; a los que dejaron de publicar
+    // (ej. publicaciones viejas de una campaña) se les manda 0 una vez para que no vendan
+    .or("publish_stock.eq.true,wix_last_qty.gt.0");
   if (!todo) {
     const ids = await cli.from("channel_sku_lines").select("channel_sku_id").in("product_id", productos);
     if (ids.error) throw new Error(ids.error.message);
@@ -511,7 +515,7 @@ export async function publicarInventario(todo = false): Promise<{ skus: number; 
     const items: { inventoryItemId: string; quantity: number; id: string }[] = [];
     for (const e of lista) {
       if (!e.wix_inventory_item_id || (e.wix_tracked !== true && !s.enable_tracking)) { omitidos++; continue; }
-      items.push({ inventoryItemId: e.wix_inventory_item_id, quantity: aplicarCupos(e, disponibleSku(e, disp), cupos), id: e.id });
+      items.push({ inventoryItemId: e.wix_inventory_item_id, quantity: e.publish_stock === false ? 0 : aplicarCupos(e, disponibleSku(e, disp), cupos), id: e.id });
     }
     for (let i = 0; i < items.length; i += 500) {
       const lote = items.slice(i, i + 500);
@@ -532,7 +536,7 @@ export async function publicarInventario(todo = false): Promise<{ skus: number; 
       // sin "activar seguimiento", solo se publica a productos que ya lo tienen (V1 manda trackQuantity:true siempre)
       if (!e.wix_product_id || !e.wix_variant_id || (e.wix_tracked !== true && !s.enable_tracking)) { omitidos++; continue; }
       const l = porProducto.get(e.wix_product_id) ?? [];
-      l.push({ eq: e, quantity: aplicarCupos(e, disponibleSku(e, disp), cupos) });
+      l.push({ eq: e, quantity: e.publish_stock === false ? 0 : aplicarCupos(e, disponibleSku(e, disp), cupos) });
       porProducto.set(e.wix_product_id, l);
     }
     // tope de tiempo por corrida (la función corta a los 60 s): lo que no entra queda en cola para la próxima.

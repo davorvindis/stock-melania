@@ -64,6 +64,8 @@ export async function guardarEquivalencia(formData: FormData) {
   if (error) volverConError(back, error.message);
   // los MAYORISTA (marcadores internos de Wix) no reciben stock
   await db().from("channel_skus").update({ publish_stock: formData.get("publicar") === "si" }).eq("id", data as string);
+  // que se vuelva a publicar (o se mande 0 si dejó de publicar)
+  await db().from("wix_sync_queue").upsert([...new Set(lineas.map((l) => l.product_id))].map((product_id) => ({ product_id, queued_at: new Date().toISOString() })));
   // pedidos pagados que esperaban este SKU: se reservan ya y sale el aviso de "Sin equivalencia"
   const pedidos = formData.get("activa") !== "no" ? (await reintentarSinEquivalencia([d.sku], user.alias).catch(() => 0)) + (await completarSkusPorProducto(user.alias).catch(() => 0)) : 0;
   const extra = pedidos ? `. ${pedidos} pedido(s) que la esperaban quedaron reservados` : "";
