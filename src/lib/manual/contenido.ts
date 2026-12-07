@@ -148,7 +148,7 @@ export const MANUAL: Capitulo[] = [
         "En Productos, escribí parte del nombre, SKU o lote y elegí. Cada opción dice **producto · lote · ubicación (cantidad)**: esa ubicación es de donde sale. **+ Agregar otro producto** para pedidos con varios.",
         "Completá Motivo / N° de pedido y, si hace falta, observaciones. Confirmar.",
       ]),
-      A("Un pedido se guarda completo o no se guarda: si de algún producto no alcanza el stock, avisa y no carga nada. Las unidades **reservadas por pedidos web** y los lotes en **caja cerrada** no se pueden usar.", "Para tener en cuenta"),
+      A("Un pedido se guarda completo o no se guarda: si de algún producto no alcanza el stock, avisa y no carga nada. Las unidades **reservadas por pedidos web**, las **reservadas para preventa** (🔖) y los lotes en **caja cerrada** no se pueden usar.", "Para tener en cuenta"),
       A("Vos solo ves el stock de tu ubicación: si un producto no te aparece, hay que transferirlo primero desde el Depósito.", undefined, "info", { fija: true }),
     ],
   },
@@ -234,7 +234,7 @@ export const MANUAL: Capitulo[] = [
       A("Wix y Stock Melania están **conectados**. Cada venta de Wix, sea del POS del local o de la tienda web, llega sola y descuenta el stock. **No hay que cargar las ventas de Wix a mano.** Lo único que se hace a mano en cada pedido web es **marcarlo como procesado** cuando se arma y después como **despachado** o **retirado** cuando sale del local.", "Lo más importante"),
       S("El stock de la web sale de Melania", [
         L([
-          "Wix muestra el stock **disponible** de Melania: **Depósito + Store**, menos lo reservado para pedidos sin armar y lo que está en cuarentena. Los kits y combos muestran cuántos se pueden armar.",
+          "Wix muestra el stock **disponible** de Melania: **Depósito + Store**, menos lo reservado para pedidos sin armar, lo **reservado para preventa** y lo que está en cuarentena. Los kits y combos muestran cuántos se pueden armar.",
           "Cada vez que se carga algo en Melania, Wix se actualiza solo en unos minutos. Cada 30 minutos el sistema compara Wix con Melania y corrige cualquier diferencia (por ejemplo si alguien cambió el stock a mano en Wix o Wix repuso unidades de un pedido cancelado). Por eso el stock de la web no se toca en Wix: se corrige en Melania.",
           "**Ya no se toca el stock en Wix a mano.** Si algo figura \"Agotado\" en la web pero lo tenemos, hay que cargarlo en Melania y en minutos vuelve a estar a la venta.",
           "**Lanzamientos con cupo web** (por ejemplo, Monodosis 1 y 2): la web muestra solo un cupo de ese producto, y solo en el producto del lanzamiento (la landing), aunque en el Depósito haya mucho más para la preventa. Mientras dure, los combos y kits que lo llevan figuran **Agotado** en la web. Es a propósito: no hay que cargar nada.",
@@ -407,8 +407,13 @@ export const MANUAL: Capitulo[] = [
         "Cuando entra la mercadería y se carga el Nuevo ingreso, aparece **Preventas para repartir**, primero las más viejas. Revisá y tocá **Confirmar y registrar las ventas**.",
         "Si llegó menos, se reparte lo que alcanza y el resto sigue pendiente.",
         "Desde la preventa también podés **Entregar desde el stock** o **Cancelar** con motivo.",
+        "**Entrega parcial:** en **Entregar desde el stock** poné cuánto le entregás ahora (puede ser menos de lo que pidió). La preventa queda **Parcial**, con **Entregado** y **Pendiente** de cada producto, y sigue en la lista hasta que se entregue todo. Sirve para repartir lo que llegó entre más clientes, empezando por las más viejas.",
         "**✏️ Editar preventa** (solo pendientes o parciales): cambiar cliente, N° de pedido, canal, fecha y notas (por ejemplo un comentario del cliente), subir o bajar cantidades y **agregar productos** (si el producto ya estaba, se suma). Una cantidad no puede quedar por debajo de lo ya entregado; en **0** se quita el producto si no se entregó nada. Si con el cambio ya está todo entregado, pasa sola a Entregada. No mueve stock y queda en Auditoría quién lo cambió y qué había antes.",
       ], { s: ["preventa"] }),
+      A(
+        "Arriba, en **Prevendido pendiente de entregar**, cada producto con stock tiene **Reservado para preventa (Depósito)**: poné cuántas unidades apartás para las preventas (ya están pagas) y tocá **Reservar**. Esas unidades se siguen viendo en el stock (🔖 reservadas para preventa) pero **nadie las puede vender, transferir ni procesar en pedidos web**, y **no se publican en Wix**: la web solo muestra lo que queda libre. Cada entrega de preventa desde el Depósito baja la reserva sola. **Cambiar** sube o baja la cantidad; en 0 se libera. No se puede reservar más de lo pendiente de entregar ni más de lo que hay libre. Queda en Auditoría.",
+        "Reservado para preventa",
+      ),
       P("**💵 Pagos y comprobante para el cliente:**", { s: ["preventa"] }),
       N([
         "Al crear la preventa podés poner el **Total de la preventa** (opcional) y lo que **abonó** al reservar, con el medio de pago.",

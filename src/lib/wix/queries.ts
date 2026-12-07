@@ -196,6 +196,13 @@ export async function getReservados(): Promise<Map<string, number>> {
   return new Map((data ?? []).map((r) => [`${r.product_id}|${r.location_id}`, Number(r.reserved)]));
 }
 
+// reservado para preventa por producto|ubicación (preorder_holds, vía la vista)
+export async function getReservadosPreventa(): Promise<Map<string, number>> {
+  const { data, error } = await db().from("v_stock_disponible").select("product_id, location_id, preventa").gt("preventa", 0);
+  if (error) throw new Error(error.message);
+  return new Map((data ?? []).map((r) => [`${r.product_id}|${r.location_id}`, Number(r.preventa)]));
+}
+
 // avisos para el Dashboard
 export async function getAvisosWix(): Promise<{ demorados: PedidoWix[]; revisar: PedidoWix[]; enabled: boolean; configurado: boolean }> {
   const cli = db();

@@ -132,7 +132,7 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
               <input type="checkbox" name="sync_inventory" value="si" defaultChecked={!!s.sync_inventory} className="mt-1" />
               <span>
                 <b>Publicar el disponible a Wix</b>
-                <span className="block text-xs text-soft">Stock Melania manda a Wix el disponible de Depósito + Store (físico − reservado − cuarentena) por cada SKU, así el POS del local tampoco se traba. Packs = disponible ÷ unidades del pack; combos = el componente que menos alcanza.</span>
+                <span className="block text-xs text-soft">Stock Melania manda a Wix el disponible de Depósito + Store (físico − reservado por pedidos y para preventa − cuarentena) por cada SKU, así el POS del local tampoco se traba. Packs = disponible ÷ unidades del pack; combos = el componente que menos alcanza.</span>
               </span>
             </label>
             <label className="flex items-start gap-2">

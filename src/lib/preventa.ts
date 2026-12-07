@@ -61,6 +61,21 @@ function ordenarPagos(p: Preventa): Preventa {
   return p;
 }
 
+// Depósito (de donde salen las preventas) y lo reservado para preventa ahí, por producto
+export async function getReservasPreventa(): Promise<{ depositoId: string | null; reservas: Map<string, number> }> {
+  const cli = db();
+  const [cfg, h] = await Promise.all([
+    cli.from("app_settings").select("value").eq("key", "wix").maybeSingle(),
+    cli.from("preorder_holds").select("product_id, location_id, quantity").gt("quantity", 0),
+  ]);
+  if (cfg.error) throw new Error(cfg.error.message);
+  if (h.error) throw new Error(h.error.message);
+  const depositoId = ((cfg.data?.value ?? {}) as { location_deposito?: string }).location_deposito ?? null;
+  const reservas = new Map<string, number>();
+  for (const r of h.data ?? []) if (r.location_id === depositoId) reservas.set(r.product_id, Number(r.quantity));
+  return { depositoId, reservas };
+}
+
 export const pendiente = (l: { quantity: number; delivered: number }) => Number(l.quantity) - Number(l.delivered);
 
 // líneas pendientes (de preventas abiertas) de ciertos productos, primero las más viejas

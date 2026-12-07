@@ -3,8 +3,8 @@ import { randomUUID } from "crypto";
 import { can, requireUser, vePreventa } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getBalances, getProducts, isAvailable } from "@/lib/queries";
-import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, numeroComprobante, pendiente, resumenPago } from "@/lib/preventa";
-import { anularPagoPreventa, cancelarPreventa, crearPreventa, editarPreventa, entregarPreventas, registrarPagoPreventa } from "@/lib/preventa-actions";
+import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, getReservasPreventa, numeroComprobante, pendiente, resumenPago } from "@/lib/preventa";
+import { anularPagoPreventa, cancelarPreventa, crearPreventa, editarPreventa, entregarPreventas, fijarReservaPreventa, registrarPagoPreventa } from "@/lib/preventa-actions";
 import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -42,7 +42,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
   // solo consulta (ej. Depósito para ir armando): lista y cantidades, sin montos ni acciones
   const completo = can(user, "preventa");
   const sp = await searchParams;
-  const [preventas, productos, balances] = await Promise.all([getPreventas(), getProducts(), getBalances()]);
+  const [preventas, productos, balances, { reservas }] = await Promise.all([getPreventas(), getProducts(), getBalances(), getReservasPreventa()]);
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 
   const abiertas = preventas.filter((p) => p.status === "PENDIENTE" || p.status === "PARCIAL");
@@ -94,6 +94,10 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
       {filasResumen.length > 0 && (
         <Card className="mb-4">
           <h2 className="mb-2 font-semibold">Prevendido pendiente de entregar</h2>
+          <p className="mb-2 text-xs text-soft">
+            <b>Reservado para preventa:</b> unidades del Depósito apartadas para las preventas (ya están pagas). Se ven en el stock pero nadie las puede vender ni
+            transferir, y no se publican en Wix. Cada entrega de preventa la va bajando sola.
+          </p>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -102,6 +106,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                   <th className={th}>Pendiente</th>
                   <th className={th}>Clientes</th>
                   <th className={th}>Stock disponible hoy</th>
+                  <th className={th}>Reservado para preventa (Depósito)</th>
                 </tr>
               </thead>
               <tbody>
@@ -116,6 +121,31 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                       <td className={td}>{r.clientes.size}</td>
                       <td className={`${td} ${stock > 0 ? "font-medium text-emerald-700" : "text-soft"}`}>
                         {stock > 0 ? `${fmtQty(stock)} · se puede entregar` : "sin stock (en producción)"}
+                      </td>
+                      <td className={td}>
+                        {(reservas.get(pid) ?? 0) > 0 && (
+                          <p className="font-semibold text-violet-800">🔒 {fmtQty(reservas.get(pid)!)} {r.unidad}</p>
+                        )}
+                        {completo && stock > 0 && (
+                          <form action={fijarReservaPreventa} className="mt-1 flex items-center gap-1">
+                            <input type="hidden" name="producto" value={pid} />
+                            <input
+                              name="cantidad"
+                              type="number"
+                              min={0}
+                              step="any"
+                              max={r.pendiente}
+                              defaultValue={reservas.get(pid) ?? ""}
+                              placeholder="0"
+                              className={`${input} w-28 py-1`}
+                              aria-label={`Reservar ${r.nombre} para preventa`}
+                            />
+                            <SubmitButton className="rounded-lg border border-line bg-white px-2 py-1 text-xs font-medium hover:bg-blush-50">
+                              {(reservas.get(pid) ?? 0) > 0 ? "Cambiar" : "Reservar"}
+                            </SubmitButton>
+                          </form>
+                        )}
+                        {!completo && !(reservas.get(pid) ?? 0) && <span className="text-soft">—</span>}
                       </td>
                     </tr>
                   );

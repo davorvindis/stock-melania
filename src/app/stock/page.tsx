@@ -1,6 +1,6 @@
 import { can, requireSection } from "@/lib/auth";
 import Link from "next/link";
-import { getEstadoWixStock, getReservados, type EstadoWixStock } from "@/lib/wix/queries";
+import { getEstadoWixStock, getReservados, getReservadosPreventa, type EstadoWixStock } from "@/lib/wix/queries";
 import { enCajaCerrada, filtrarBalances, getBalances, getBalancesAt, getLocations, getProducts, getSeparables, isAvailable, TIPOS_PRODUCTO_LABEL, type BalanceRow, type Separable } from "@/lib/queries";
 import { ajustarStock, cambiarCajaLote, separarProducto } from "@/lib/actions";
 import { LOT_STATUS_LABELS, fmtQty, fmtDate } from "@/lib/types";
@@ -319,13 +319,14 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   if (historico) delete sp.disp; // el disponible de un día pasado no se puede saber (estados de lote cambian)
   const puedeAjustar = !historico && (user.role === "ADMIN" || user.role === "MANAGER");
   const puedeAbrir = !historico && can(user, "ingresos");
-  const [balances, locations, productos, reservados, wix, separables] = await Promise.all([
+  const [balances, locations, productos, reservados, wix, separables, enPreventa] = await Promise.all([
     fecha ? getBalancesAt(fecha) : getBalances(),
     getLocations(),
     getProducts(),
     historico ? Promise.resolve(new Map<string, number>()) : getReservados(),
     historico ? Promise.resolve(null) : getEstadoWixStock(),
     getSeparables(),
+    historico ? Promise.resolve(new Map<string, number>()) : getReservadosPreventa(),
   ]);
   // blister/pack sin separar: al lado de las unidades sueltas se muestra cuánto hay en blister
   const nombreDe = new Map(productos.map((p) => [p.id, p.name]));
@@ -353,8 +354,13 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   };
   const enWix = (pid: string) => !!wix?.activo && wix.productos.has(pid);
   // unidades reservadas por pedidos web (por producto, sumando sus ubicaciones)
-  const reservadoDe = (pid: string, filas: { location: { id: string } }[]) =>
+  const reservadoWebDe = (pid: string, filas: { location: { id: string } }[]) =>
     [...new Set(filas.map((f) => f.location.id))].reduce((s, loc) => s + (reservados.get(`${pid}|${loc}`) ?? 0), 0);
+  // apartadas para preventa (ya pagas): se ven en el stock pero no se pueden vender
+  const preventaDe = (pid: string, filas: { location: { id: string } }[]) =>
+    [...new Set(filas.map((f) => f.location.id))].reduce((s, loc) => s + (enPreventa.get(`${pid}|${loc}`) ?? 0), 0);
+  // todo lo que no se puede vender: pedidos web + preventa
+  const reservadoDe = (pid: string, filas: { location: { id: string } }[]) => reservadoWebDe(pid, filas) + preventaDe(pid, filas);
 
   // productos activos sin stock en ninguna ubicación (no tienen renglón en balances)
   const conStock = new Set(balances.map((b) => b.product.id));
@@ -595,7 +601,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                 {!historico && (g.disponible !== g.total || reservadoDe(g.product.id, g.filas) > 0) && (
                   <div className="mt-1 text-xs font-medium text-amber-700">
                     Disponible: {fmtQty(g.disponible - reservadoDe(g.product.id, g.filas))}
-                    {reservadoDe(g.product.id, g.filas) > 0 && ` · 🛒 ${fmtQty(reservadoDe(g.product.id, g.filas))} reservadas por pedidos web`}
+                    {reservadoWebDe(g.product.id, g.filas) > 0 && ` · 🛒 ${fmtQty(reservadoWebDe(g.product.id, g.filas))} reservadas por pedidos web`}
+                    {preventaDe(g.product.id, g.filas) > 0 && ` · 🔖 ${fmtQty(preventaDe(g.product.id, g.filas))} reservadas para preventa`}
                     {g.cerrado > 0 && ` · 🔒 ${fmtQty(g.cerrado)} en caja cerrada`}
                   </div>
                 )}
@@ -643,8 +650,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                       {!historico && (
                       <td className={`${td} ${g.disponible !== g.total || reservadoDe(g.product.id, g.filas) > 0 ? "font-medium text-amber-700" : ""}`}>
                         {fmtQty(g.disponible - reservadoDe(g.product.id, g.filas))}
-                        {reservadoDe(g.product.id, g.filas) > 0 && (
-                          <div className="text-xs font-normal text-amber-800">🛒 {fmtQty(reservadoDe(g.product.id, g.filas))} reservadas por pedidos web</div>
+                        {reservadoWebDe(g.product.id, g.filas) > 0 && (
+                          <div className="text-xs font-normal text-amber-800">🛒 {fmtQty(reservadoWebDe(g.product.id, g.filas))} reservadas por pedidos web</div>
+                        )}
+                        {preventaDe(g.product.id, g.filas) > 0 && (
+                          <div className="text-xs font-normal text-violet-800">🔖 {fmtQty(preventaDe(g.product.id, g.filas))} reservadas para preventa</div>
                         )}
                         {g.cerrado > 0 && (
                           <div className="text-xs font-normal text-amber-800">🔒 {fmtQty(g.cerrado)} en caja cerrada</div>

@@ -193,7 +193,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat
           label="Disponibles para venta"
           value={fmtQty(resumen.disponibleVenta)}
-          hint={`Depósito + Store${resumen.reservado > 0 ? `, sin ${fmtQty(resumen.reservado)} reservadas para pedidos` : ""}`}
+          hint={`Depósito + Store${resumen.reservado > 0 ? `, sin ${fmtQty(resumen.reservado)} reservadas para pedidos` : ""}${resumen.reservadoPreventa > 0 ? `${resumen.reservado > 0 ? " ni" : ", sin"} ${fmtQty(resumen.reservadoPreventa)} reservadas para preventa` : ""}`}
         />
         <Stat label="En laboratorios" value={fmtQty(resumen.enLaboratorios)} hint="De Melania, en proveedores" />
         <Stat label="En cuarentena / bloqueado" value={fmtQty(enCuarentena)} alert={enCuarentena > 0} />

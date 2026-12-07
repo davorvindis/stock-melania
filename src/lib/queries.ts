@@ -558,6 +558,7 @@ export async function getKitComponents(kitId: string) {
 export async function getResumenStock(): Promise<{
   disponibleVenta: number;
   reservado: number;
+  reservadoPreventa: number;
   enLaboratorios: number;
   ubicacionesVenta: string[];
 }> {
@@ -574,7 +575,7 @@ export async function getResumenStock(): Promise<{
 
   const [disp, enLabs] = await Promise.all([
     venta.length
-      ? cli.from("v_stock_disponible").select("product_id, available, reserved").in("location_id", venta)
+      ? cli.from("v_stock_disponible").select("product_id, available, reserved, preventa").in("location_id", venta)
       : Promise.resolve({ data: [], error: null }),
     labs.length
       ? cli.from("stock_balances").select("quantity").in("location_id", labs).gt("quantity", 0)
@@ -585,11 +586,13 @@ export async function getResumenStock(): Promise<{
 
   const porProducto = new Map<string, number>();
   let reservado = 0;
-  for (const r of (disp.data ?? []) as { product_id: string; available: number; reserved: number }[]) {
+  let reservadoPreventa = 0;
+  for (const r of (disp.data ?? []) as { product_id: string; available: number; reserved: number; preventa: number }[]) {
     porProducto.set(r.product_id, (porProducto.get(r.product_id) ?? 0) + Number(r.available));
     reservado += Number(r.reserved);
+    reservadoPreventa += Number(r.preventa);
   }
   const disponibleVenta = [...porProducto.values()].reduce((s, v) => s + Math.max(0, v), 0);
   const enLaboratorios = ((enLabs.data ?? []) as { quantity: number }[]).reduce((s, b) => s + Number(b.quantity), 0);
-  return { disponibleVenta, reservado, enLaboratorios, ubicacionesVenta: venta };
+  return { disponibleVenta, reservado, reservadoPreventa, enLaboratorios, ubicacionesVenta: venta };
 }

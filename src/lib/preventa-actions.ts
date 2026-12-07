@@ -254,3 +254,24 @@ export async function anularPagoPreventa(formData: FormData) {
   });
   volverOk(back, "Pago anulado");
 }
+
+// reserva para preventa (Depósito): unidades apartadas para preventas pagas; no se venden,
+// no se transfieren y no se publican en Wix. Cada entrega de preventa la va bajando.
+export async function fijarReservaPreventa(formData: FormData) {
+  const user = await requireSection("preventa");
+  const producto = uuid.safeParse(String(formData.get("producto") ?? ""));
+  if (!producto.success) volverConError("/preventa", "Producto inválido");
+  const cantidad = Number(String(formData.get("cantidad") ?? "").trim().replace(/\./g, "").replace(",", "."));
+  if (!Number.isFinite(cantidad) || cantidad < 0) volverConError("/preventa", "La reserva tiene que ser 0 o más");
+  const cfg = await db().from("app_settings").select("value").eq("key", "wix").maybeSingle();
+  const deposito = ((cfg.data?.value ?? {}) as { location_deposito?: string }).location_deposito;
+  if (!deposito) volverConError("/preventa", "Falta configurar el Depósito");
+  const { error } = await db().rpc("set_preorder_hold", { p_product: producto.data, p_location: deposito, p_quantity: cantidad, p_actor: user.alias });
+  if (error) volverConError("/preventa", error.message);
+  volverOk(
+    "/preventa",
+    cantidad > 0
+      ? `Reservadas ${cantidad.toLocaleString("es-AR")} para preventa en el Depósito: no se pueden vender ni publicar en Wix`
+      : "Reserva para preventa quitada: esas unidades vuelven a estar disponibles"
+  );
+}
