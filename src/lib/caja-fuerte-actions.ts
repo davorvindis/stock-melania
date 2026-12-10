@@ -35,6 +35,7 @@ export async function registrarMovimientoCF(formData: FormData) {
   const d = parsed.data;
   if (d.fecha > hoyAR()) volverConError("La fecha no puede ser futura");
   if (d.tipo === "RETIRO" && !d.persona) volverConError("Indicá quién retiró el dinero");
+  if (d.tipo === "INGRESO" && !d.notas) volverConError("Escribí el motivo del ingreso (de dónde viene la plata)");
   const { data, error } = await db()
     .from("cash_vault_movements")
     .insert({
@@ -57,6 +58,12 @@ export async function registrarMovimientoCF(formData: FormData) {
     entity_id: data.id,
     detail: { monto: d.monto, moneda: d.moneda, fecha: d.fecha, alcance: d.alcance, persona: d.persona },
   });
+  // Joel o Mel: lo que cargan ellos queda aprobado al instante (queda auditado igual)
+  if (user.role === "ADMIN" && can(user, "caja")) {
+    const { error: e2 } = await db().rpc("review_vault_movement", { p_id: data.id, p_approve: true, p_actor: user.alias, p_note: "" });
+    if (e2) volverConError(`Se registró pero no se pudo aprobar: ${e2.message}`);
+    volverOk(`${d.tipo === "RETIRO" ? "Retiro" : "Ingreso"} registrado y aprobado: el saldo ya se actualizó`);
+  }
   volverOk(`${d.tipo === "RETIRO" ? "Retiro" : "Ingreso"} registrado: queda pendiente de aprobación de Joel o Mel`);
 }
 

@@ -8,9 +8,18 @@ const campo =
   "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base focus:border-blush focus:outline-none focus:ring-2 focus:ring-blush-100";
 const etiqueta = "mb-1 block text-sm font-medium text-ink";
 
-// registrar retiro (total / parcial) o ingreso manual de la caja fuerte
-export function FormCajaFuerte({ porRetirar, hoy }: { porRetirar: { ARS: number; USD: number }; hoy: string }) {
-  const [tipo, setTipo] = useState<"RETIRO" | "INGRESO">("RETIRO");
+// registrar retiro (total / parcial) o ingreso de dinero a la caja fuerte
+export function FormCajaFuerte({
+  tipo,
+  porRetirar,
+  hoy,
+  directo,
+}: {
+  tipo: "RETIRO" | "INGRESO";
+  porRetirar: { ARS: number; USD: number };
+  hoy: string;
+  directo: boolean; // Joel o Mel: queda aprobado al instante
+}) {
   const [alcance, setAlcance] = useState<"TOTAL" | "PARCIAL">("PARCIAL");
   const [moneda, setMoneda] = useState<"ARS" | "USD">("ARS");
   const [monto, setMonto] = useState("");
@@ -19,23 +28,6 @@ export function FormCajaFuerte({ porRetirar, hoy }: { porRetirar: { ARS: number;
 
   return (
     <form action={registrarMovimientoCF} className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["RETIRO", "Retiro"],
-            ["INGRESO", "Ingreso manual"],
-          ] as const
-        ).map(([v, l]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setTipo(v)}
-            className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tipo === v ? "border-rose-deep bg-rose-deep text-white" : "border-line bg-white text-soft"}`}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
       <input type="hidden" name="tipo" value={tipo} />
       <div className="grid gap-3 sm:grid-cols-2">
         {tipo === "RETIRO" && (
@@ -80,20 +72,29 @@ export function FormCajaFuerte({ porRetirar, hoy }: { porRetirar: { ARS: number;
         </div>
         <div>
           <label className={etiqueta}>{tipo === "RETIRO" ? "¿Quién retiró? *" : "¿Quién trajo la plata?"}</label>
-          <input name="persona" list="personas-cf" required={tipo === "RETIRO"} placeholder="ej. Joel" className={campo} />
-          <datalist id="personas-cf">
+          <input name="persona" list={`personas-cf-${tipo}`} required={tipo === "RETIRO"} placeholder="ej. Joel" className={campo} />
+          <datalist id={`personas-cf-${tipo}`}>
             {["Joel", "Mel", "Yura"].map((p) => <option key={p} value={p} />)}
           </datalist>
         </div>
         <div className="sm:col-span-2">
-          <label className={etiqueta}>Nota</label>
-          <input name="notas" placeholder={tipo === "RETIRO" ? "ej. para pagar proveedor" : "ej. saldo que había antes de octubre"} className={campo} />
+          <label className={etiqueta}>{tipo === "INGRESO" ? "Motivo *" : "Nota"}</label>
+          <input
+            name="notas"
+            required={tipo === "INGRESO"}
+            placeholder={tipo === "RETIRO" ? "ej. para pagar proveedor" : "ej. pago de una deuda, no es venta"}
+            className={campo}
+          />
         </div>
       </div>
       <SubmitButton className="rounded-lg bg-rose-deep px-5 py-2.5 font-semibold text-white hover:bg-rose-deeper">
         {tipo === "RETIRO" ? "Registrar retiro" : "Registrar ingreso"}
       </SubmitButton>
-      <p className="text-xs text-soft">Queda pendiente hasta que Joel o Mel lo aprueben. Recién ahí cambia el saldo.</p>
+      <p className="text-xs text-soft">
+        {directo
+          ? "Como lo cargás vos, queda aprobado al instante y cambia el saldo. Queda registrado con tu usuario."
+          : "Queda pendiente hasta que Joel o Mel lo aprueben. Recién ahí cambia el saldo. Queda registrado con tu usuario."}
+      </p>
     </form>
   );
 }

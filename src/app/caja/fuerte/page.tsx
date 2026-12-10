@@ -50,7 +50,7 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
       <Flash ok={sp.ok} error={sp.error} />
       <p className="mb-4 text-sm text-soft">
         Solo efectivo, en pesos y en dólares. Suma lo que en los cierres enviados figura con &quot;¿Dónde ingresó el dinero?&quot; = Caja
-        fuerte, y los ingresos manuales; resta los retiros. Todo retiro o ingreso cuenta recién cuando lo aprueban Joel o Mel. Los
+        fuerte, y los ingresos manuales; resta los retiros. Los retiros e ingresos que carga Yura cuentan recién cuando los aprueban Joel o Mel; los que cargan Joel o Mel quedan aprobados al instante. Los
         pases a caja chica (y lo que vuelve de ella) cuentan al instante y quedan con el usuario de quien lo hizo.
       </p>
 
@@ -120,6 +120,21 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
         </Card>
       )}
 
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <details className="rounded-xl border border-emerald-200 bg-white p-4">
+          <summary className="cursor-pointer text-lg font-semibold text-emerald-800">+ Ingresar dinero</summary>
+          <div className="mt-4">
+            <FormCajaFuerte tipo="INGRESO" porRetirar={cf.porRetirar} hoy={hoyAR()} directo={aprueba} />
+          </div>
+        </details>
+        <details className="rounded-xl border border-red-200 bg-white p-4">
+          <summary className="cursor-pointer text-lg font-semibold text-red-700">− Retirar dinero</summary>
+          <div className="mt-4">
+            <FormCajaFuerte tipo="RETIRO" porRetirar={cf.porRetirar} hoy={hoyAR()} directo={aprueba} />
+          </div>
+        </details>
+      </div>
+
       <details id="traspaso" className="mb-4 rounded-xl border border-blush-100 bg-white p-4">
         <summary className="cursor-pointer font-semibold text-rose-deep">⇄ Pasar a caja chica (o devolver a la caja fuerte)</summary>
         <form action={traspasarCajaChica} className="mt-4 space-y-3">
@@ -151,13 +166,6 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
             día lo suma (o lo resta) sola: no lo cargues también como ingreso de dinero ni como gasto.
           </p>
         </form>
-      </details>
-
-      <details className="mb-4 rounded-xl border border-blush-100 bg-white p-4" open={cf.pendientesAprobar.length === 0}>
-        <summary className="cursor-pointer font-semibold text-rose-deep">+ Registrar retiro o ingreso</summary>
-        <div className="mt-4">
-          <FormCajaFuerte porRetirar={cf.porRetirar} hoy={hoyAR()} />
-        </div>
       </details>
 
       <h2 className="mb-2 font-display text-2xl tracking-wide">Historial</h2>

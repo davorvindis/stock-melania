@@ -106,7 +106,7 @@ export default async function CajaPage({ searchParams }: { searchParams: Promise
             </span>
           )}
         </span>
-        <span className="text-sm font-medium text-rose-deep">Retiros e historial →</span>
+        <span className="text-sm font-medium text-rose-deep">Ingresos, retiros e historial →</span>
       </Link>
 
       <form method="get" className="mb-2">
