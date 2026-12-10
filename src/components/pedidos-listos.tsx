@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Card } from "@/components/ui";
+import { Plegable } from "@/components/plegable";
 import type { ResumenListos } from "@/lib/pedidos-listos";
 import type { PedidoEnEspera } from "@/lib/pedidos-espera";
 import { fmtQty } from "@/lib/types";
@@ -77,11 +78,18 @@ export function TarjetaPedidosEnEspera({ pedidos }: { pedidos: PedidoEnEspera[] 
   const listos = pedidos.filter((p) => p.yaIngreso).length;
   return (
     <Card className={listos ? "border-emerald-300 bg-emerald-50" : "border-violet-200 bg-violet-50"}>
-      <h2 className="mb-1 font-semibold">⏸ Pedidos en espera ({pedidos.length})</h2>
-      <p className="mb-2 text-xs text-soft">
-        No se despachan todavía a propósito, por eso no figuran como demorados.
-        {listos > 0 && <b className="text-emerald-900"> {listos === 1 ? "En 1 ya ingresó" : `En ${listos} ya ingresó`} lo que esperaba.</b>}
-      </p>
+      <Plegable
+        id="pedidos-en-espera"
+        titulo={
+          <>
+            <h2 className="mb-1 font-semibold">⏸ Pedidos en espera ({pedidos.length})</h2>
+            <p className="text-xs text-soft">
+              No se despachan todavía a propósito, por eso no figuran como demorados.
+              {listos > 0 && <b className="text-emerald-900"> {listos === 1 ? "En 1 ya ingresó" : `En ${listos} ya ingresó`} lo que esperaba.</b>}
+            </p>
+          </>
+        }
+      >
       <ul className="space-y-2">
         {pedidos.map((p) => {
           const dias = diasDesde(p.hold_since);
@@ -118,6 +126,7 @@ export function TarjetaPedidosEnEspera({ pedidos }: { pedidos: PedidoEnEspera[] 
           );
         })}
       </ul>
+      </Plegable>
     </Card>
   );
 }
