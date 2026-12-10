@@ -6,6 +6,7 @@ import { contarPendientesVacaciones } from "@/lib/personal";
 import { getPendientes } from "@/lib/preventa";
 import { cierresSinVer } from "@/lib/caja";
 import { contarPendientesCF } from "@/lib/caja-fuerte";
+import { confirmacionesDeHoy } from "@/lib/avisos-demorados";
 import { getAvisosWix } from "@/lib/wix/queries";
 import { getSaludWix } from "@/lib/wix/salud";
 import { FranjaSaludWix } from "@/components/salud-wix";
@@ -77,6 +78,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   // pagados hace más de 3 días hábiles sin procesar (la consulta trae los de más de 3 días corridos)
   const demorados = wix ? wix.demorados.filter((p) => demorado(p, feriados)) : [];
+  // quién del Depósito ya vio hoy el cartel de cada demorado (para Joel y Mel)
+  const vistosDemorados = user.role === "ADMIN" ? await confirmacionesDeHoy(demorados.map((p) => p.id)).catch(() => new Map<string, string[]>()) : null;
   const conteosARevisar = counts.filter((c) => c.status === "CLOSED");
   const conteosARecontar = can(user, "conteos") ? counts.filter((c) => c.status === "RECOUNT") : [];
 
@@ -235,6 +238,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {demorados.length > 6 && "…"}{" "}
             <Link href="/pedidos" className="font-medium text-rose-deep hover:underline">Armar →</Link>
           </p>
+          {vistosDemorados && (
+            <ul className="mt-1 space-y-0.5 text-xs text-soft">
+              {demorados.slice(0, 6).map((p) => {
+                const vistos = vistosDemorados.get(p.id) ?? [];
+                return (
+                  <li key={p.id}>
+                    #{p.number ?? "?"}: {vistos.length ? `el cartel de aviso lo vieron hoy ${vistos.join(", ")}` : "nadie del Depósito vio hoy el cartel de aviso todavía"}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
       )}
       {listos && (

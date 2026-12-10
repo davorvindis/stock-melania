@@ -10,6 +10,8 @@ import { logout } from "@/lib/auth-actions";
 import { Guirnalda, LogoMelania, esTemporadaNavidad } from "@/components/navidad";
 import { db } from "@/lib/db";
 import { cumpleanerosHoy } from "@/lib/cumples";
+import { avisoDemoradosPara } from "@/lib/avisos-demorados";
+import { AvisoDemorados } from "@/components/aviso-demorados";
 import "./globals.css";
 
 const bebas = Bebas_Neue({ weight: "400", subsets: ["latin"], variable: "--font-bebas" });
@@ -23,13 +25,15 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
   const conMenu = user && !user.must_change_pin;
-  const [ubicacion, listos, cumples] = await Promise.all([
+  const [ubicacion, listos, cumples, demorados] = await Promise.all([
     user?.location_id
       ? db().from("locations").select("name").eq("id", user.location_id).maybeSingle().then((r) => r.data?.name ?? null)
       : null,
     // recordatorio de pedidos armados que no salieron: para quien trabaja con Pedidos Wix
     conMenu && can(user, "pedidos") ? getPedidosListos().catch(() => null) : null,
     conMenu ? cumpleanerosHoy().catch(() => []) : [],
+    // pedidos pagados hace +3 días hábiles sin armar: cartel que hay que confirmar (Depósito)
+    conMenu ? avisoDemoradosPara(user).catch(() => []) : [],
   ]);
   const nombres = cumples.map((c) => c.alias);
   const cumpleYo = !!user && cumples.some((c) => c.id === user.id);
@@ -88,6 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             )}
             {listos && <BannerPedidosListos r={listos} />}
             <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+            <AvisoDemorados pedidos={demorados} />
           </>
         ) : (
           children
