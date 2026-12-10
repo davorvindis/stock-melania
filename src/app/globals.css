@@ -36,3 +36,16 @@ body {
   60% { transform: scale(1.03); opacity: 1; }
   100% { transform: scale(1); }
 }
+
+/* deco de fiestas: lucecitas de la guirnalda (titilan suave) */
+@keyframes titilar {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.luz-navidad {
+  animation: titilar 2.4s ease-in-out infinite;
+  box-shadow: 0 0 4px currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .luz-navidad { animation: none; }
+}

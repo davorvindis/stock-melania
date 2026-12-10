@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { Bebas_Neue, Montserrat } from "next/font/google";
 import { Nav } from "@/components/nav";
@@ -8,6 +7,7 @@ import { getSessionUser, allowedSections, can } from "@/lib/auth";
 import { getPedidosListos } from "@/lib/pedidos-listos";
 import { BannerPedidosListos } from "@/components/pedidos-listos";
 import { logout } from "@/lib/auth-actions";
+import { Guirnalda, LogoMelania, esTemporadaNavidad } from "@/components/navidad";
 import { db } from "@/lib/db";
 import { cumpleanerosHoy } from "@/lib/cumples";
 import "./globals.css";
@@ -43,15 +43,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <>
             <header className="border-b border-line bg-white">
               <div className="mx-auto max-w-6xl px-4">
-                <div className="flex items-end justify-between py-4">
+                <div className={`flex items-end justify-between ${esTemporadaNavidad() ? "pb-4 pt-7" : "py-4"}`}>
                   <div className="flex items-end gap-3">
-                    <Image
-                      src="/logo-melania.png"
-                      alt="Melania Professional"
-                      width={142}
-                      height={48}
-                      priority
-                    />
+                    <LogoMelania width={142} height={48} priority />
                     <span className="font-display text-2xl leading-none text-ink">Stock</span>
                   </div>
                   <form action={logout} className="flex items-center gap-2">
@@ -75,6 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </div>
                 <Nav sections={allowedSections(user)} />
               </div>
+              {esTemporadaNavidad() && <Guirnalda />}
             </header>
             {user.role === "VIEWER" && (
               <div className="border-b border-line bg-blush-100 px-4 py-1.5 text-center text-xs text-soft">

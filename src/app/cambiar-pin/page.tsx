@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { LogoMelania } from "@/components/navidad";
 import { SubmitButton } from "@/components/submit-button";
 import { cambiarPin } from "@/lib/auth-actions";
 import { Flash, input, label, button } from "@/components/ui";
@@ -15,7 +15,7 @@ export default async function CambiarPin({
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2">
-          <Image src="/logo-melania.png" alt="Melania Professional" width={200} height={67} priority />
+          <LogoMelania width={200} height={67} priority />
         </div>
         <div className="rounded-xl border border-line bg-white p-6">
           <h1 className="mb-1 font-display text-2xl text-ink">Elegí tu PIN</h1>
