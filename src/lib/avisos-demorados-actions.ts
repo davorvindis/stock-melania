@@ -10,7 +10,7 @@ import { ACCION_VISTO } from "./avisos-demorados";
 // "Entendido": queda registrado quién vio el aviso de cada pedido demorado (hoy no vuelve a salir)
 export async function confirmarAvisoDemorados(formData: FormData) {
   const user = await requireSection("pedidos");
-  const ids = z.array(z.string().uuid()).min(1).max(50).safeParse(formData.getAll("id").map(String));
+  const ids = z.array(z.string().uuid()).min(1).max(500).safeParse(formData.getAll("id").map(String));
   if (!ids.success) redirect("/pedidos");
   await db()
     .from("audit_logs")

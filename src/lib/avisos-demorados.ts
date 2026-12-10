@@ -8,8 +8,9 @@ import { diaAR, diasHabilesDesde } from "./dias-habiles";
 
 // Aviso emergente de pedidos web pagados hace más de 3 días hábiles sin armar.
 // Les sale a quienes arman pedidos en el Depósito (Yura, Francisco, Juan): encargada u operario
-// con Pedidos Wix y ubicación Depósito. Tienen que tocar "Entendido" para seguir; vuelve a salir
-// al día siguiente mientras el pedido siga sin armar. Cada confirmación queda en Auditoría.
+// con Pedidos Wix y ubicación Depósito. Sale UNA sola vez por día (no abrumar en semanas de mucho
+// volumen): muestra los 5 más atrasados y cuántos más hay. Tienen que tocar "Entendido" para seguir;
+// al día siguiente vuelve a salir si sigue habiendo demorados. Cada confirmación queda en Auditoría.
 
 export const ACCION_VISTO = "pedido:aviso_demorado_visto";
 
@@ -51,20 +52,18 @@ async function armaEnDeposito(user: Profile) {
   return (data?.value as { location_deposito?: string } | null)?.location_deposito === user.location_id;
 }
 
-// los demorados que esta persona todavía no confirmó hoy
+// los demorados (del más atrasado al más nuevo), si esta persona todavía no vio el cartel hoy
 export async function avisoDemoradosPara(user: Profile): Promise<PedidoDemorado[]> {
   if (!(await armaEnDeposito(user))) return [];
-  const dem = await pedidosDemorados();
-  if (!dem.length) return [];
-  const { data } = await db()
+  const { count } = await db()
     .from("audit_logs")
-    .select("entity_id")
+    .select("id", { count: "exact", head: true })
     .eq("action", ACCION_VISTO)
     .eq("actor", user.alias)
-    .gte("at", inicioDeHoyAR())
-    .in("entity_id", dem.map((p) => p.id));
-  const vistos = new Set((data ?? []).map((r) => r.entity_id));
-  return dem.filter((p) => !vistos.has(p.id));
+    .gte("at", inicioDeHoyAR());
+  if (count) return [];
+  const dem = await pedidosDemorados();
+  return dem.sort((a, b) => b.dias - a.dias);
 }
 
 // para el Dashboard de Joel y Mel: quién confirmó hoy cada aviso
