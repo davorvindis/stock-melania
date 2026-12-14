@@ -1,7 +1,7 @@
 import { SubmitButton } from "@/components/submit-button";
 import { can, requireSection } from "@/lib/auth";
 import { getLotDetail } from "@/lib/queries";
-import { cambiarCajaLote, cambiarEstadoLote, editarVencimientoLote } from "@/lib/actions";
+import { cambiarCajaLote, cambiarEstadoLote, editarCodigoLote, editarVencimientoLote } from "@/lib/actions";
 import {
   LOT_STATUS_LABELS,
   MOVEMENT_LABELS,
@@ -166,6 +166,27 @@ export default async function LoteDetalle({
       )}
 
       {(user.role === "ADMIN" || user.role === "MANAGER") && (
+        <>
+        <Card className="mt-4">
+          <h2 className="mb-1 font-semibold">Corregir código del lote</h2>
+          <p className="mb-3 text-sm text-soft">
+            Por ejemplo, si el paso 1 y el paso 2 vienen con lotes distintos: <b>B3301/B3311</b>. No mueve stock: todos los ingresos, ventas y
+            movimientos de este lote pasan a mostrar el código nuevo. El cambio queda auditado.
+          </p>
+          <form action={editarCodigoLote} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="lote" value={lot.id} />
+            <div>
+              <label className={label}>Código</label>
+              <input name="codigo" required maxLength={60} defaultValue={lot.code} className={input} />
+            </div>
+            <SubmitButton
+              confirmar="¿Cambiar el código de este lote? Se va a ver el código nuevo en todos sus ingresos, ventas y movimientos."
+              className="rounded-lg bg-rose-deep px-5 py-2.5 font-semibold text-white hover:bg-rose-deeper"
+            >
+              Guardar
+            </SubmitButton>
+          </form>
+        </Card>
         <Card className="mt-4">
           <h2 className="mb-1 font-semibold">Corregir vencimiento</h2>
           <p className="mb-3 text-sm text-soft">No mueve stock; el cambio queda auditado.</p>
@@ -180,6 +201,7 @@ export default async function LoteDetalle({
             </SubmitButton>
           </form>
         </Card>
+        </>
       )}
 
       <h2 className="mb-2 mt-6 font-display text-2xl tracking-wide">Historial del lote</h2>

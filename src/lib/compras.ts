@@ -102,13 +102,13 @@ export async function getOrden(id: string) {
 export async function getIngresosDeOrden(id: string) {
   const { data } = await db()
     .from("stock_entries")
-    .select("id, entry_date, remito, invoice, actor, created_at, notes, remito_path, invoice_path, lines:stock_entry_lines(id, quantity, product:products(name, unit), lot:lots(code))")
+    .select("id, entry_date, remito, invoice, actor, created_at, notes, remito_path, invoice_path, lines:stock_entry_lines(id, quantity, product:products(name, unit), lot:lots(id, code))")
     .eq("purchase_order_id", id)
     .order("created_at", { ascending: false });
   return (data ?? []) as unknown as {
     id: string; entry_date: string; remito: string | null; invoice: string | null; actor: string | null; created_at: string;
     notes: string | null; remito_path: string | null; invoice_path: string | null;
-    lines: { id: string; quantity: number; product: { name: string; unit: string }; lot: { code: string } | null }[];
+    lines: { id: string; quantity: number; product: { name: string; unit: string }; lot: { id: string; code: string } | null }[];
   }[];
 }
 

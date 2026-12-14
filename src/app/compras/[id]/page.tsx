@@ -8,7 +8,7 @@ import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { OrdenForm } from "@/components/orden-form";
 import { ArchivoComprobante } from "@/components/archivo-comprobante";
-import { adjuntarComprobante } from "@/lib/actions";
+import { adjuntarComprobante, editarDatosIngreso } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +33,8 @@ export default async function DetalleOrden({
       </div>
     );
   }
+  // el código del lote se corrige en su ficha (Joel, Mel, Yura)
+  const puedeLote = user.role === "ADMIN" || user.role === "MANAGER";
   const [ingresos, proveedores, productos, ubicaciones] = await Promise.all([
     getIngresosDeOrden(id),
     getSuppliers(),
@@ -275,11 +277,50 @@ export default async function DetalleOrden({
                   {e.lines.map((l) => (
                     <li key={l.id}>
                       {fmtQty(l.quantity)} {l.product.unit} × {l.product.name}
-                      {l.lot ? <span className="text-soft"> · lote {l.lot.code}</span> : null}
+                      {l.lot ? (
+                        <span className="text-soft">
+                          {" · lote "}
+                          {puedeLote ? (
+                            <Link href={`/lotes/${l.lot.id}`} className="text-rose-deep hover:underline" title="Ver o corregir el lote">
+                              {l.lot.code}
+                            </Link>
+                          ) : (
+                            l.lot.code
+                          )}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
                 {e.notes && <p className="mt-1 text-sm text-soft">📝 {e.notes}</p>}
+                {can(user, "ingresos") && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs font-medium text-rose-deep">Editar datos (N° de remito, factura, notas)</summary>
+                    <form action={editarDatosIngreso} className="mt-2 grid gap-2 rounded-lg bg-blush-50 p-2 sm:grid-cols-2">
+                      <input type="hidden" name="ingreso" value={e.id} />
+                      <input type="hidden" name="volver" value={`/compras/${orden.id}`} />
+                      <div>
+                        <label className={label}>N° remito</label>
+                        <input name="remito" maxLength={80} defaultValue={e.remito ?? ""} className={input} />
+                      </div>
+                      <div>
+                        <label className={label}>N° factura</label>
+                        <input name="factura" maxLength={80} defaultValue={e.invoice ?? ""} className={input} />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={label}>Notas</label>
+                        <textarea name="notas" rows={2} maxLength={1000} defaultValue={e.notes ?? ""} className={input} />
+                      </div>
+                      <p className="text-xs text-soft sm:col-span-2">
+                        No cambia el stock. Las cantidades no se editan (si hay una diferencia se corrige con un ajuste). El lote se corrige tocando su código
+                        arriba.
+                      </p>
+                      <div className="sm:col-span-2">
+                        <SubmitButton className="rounded-lg bg-rose-deep px-4 py-2 text-sm font-semibold text-white">Guardar datos</SubmitButton>
+                      </div>
+                    </form>
+                  </details>
+                )}
                 {can(user, "ingresos") && (
                   <details className="mt-2" open={!e.remito_path}>
                     <summary className="cursor-pointer text-xs font-medium text-rose-deep">

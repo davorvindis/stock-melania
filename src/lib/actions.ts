@@ -785,6 +785,49 @@ export async function crearLote(formData: FormData) {
   okRedirect(back, `Lote ${d.lote} creado (sin stock todavía)`);
 }
 
+// corrige el código de un lote (ej. B3301 → B3301/B3311 cuando el paso 1 y el paso 2 vienen con lotes distintos).
+// No mueve stock: todos los ingresos, ventas y movimientos de ese lote pasan a mostrar el código nuevo.
+export async function editarCodigoLote(formData: FormData) {
+  const user = await requireRole("ADMIN", "MANAGER");
+  const lote = uuid.safeParse(String(formData.get("lote") ?? ""));
+  if (!lote.success) backWithError("/lotes", "Lote inválido");
+  const back = `/lotes/${lote.data}`;
+  const codigo = String(formData.get("codigo") ?? "").trim().replace(/\s+/g, " ");
+  if (!codigo) backWithError(back, "Escribí el código del lote");
+  if (codigo.length > 60) backWithError(back, "El código del lote es demasiado largo");
+  const { data: antes } = await db().from("lots").select("code").eq("id", lote.data).maybeSingle();
+  if (!antes) backWithError("/lotes", "Lote inexistente");
+  if (antes.code === codigo) okRedirect(back, "El código no cambió");
+  const { error } = await db().from("lots").update({ code: codigo }).eq("id", lote.data);
+  if (error) backWithError(back, error.code === "23505" ? `Ya existe otro lote ${codigo} de este producto` : error.message);
+  await db().from("audit_logs").insert({
+    actor: user.alias, action: "lot:code", entity: "lots", entity_id: lote.data,
+    detail: { antes: antes.code, despues: codigo },
+  });
+  revalidatePath("/", "layout");
+  okRedirect(back, `Código del lote corregido: ${antes.code} → ${codigo}`);
+}
+
+// corrige los datos de un ingreso ya registrado (N° de remito, N° de factura, notas). No toca stock.
+export async function editarDatosIngreso(formData: FormData) {
+  const user = await requireSection("ingresos");
+  const volver = String(formData.get("volver") ?? "");
+  const back = /^\/compras\/[0-9a-f-]{36}$/i.test(volver) ? volver : "/ingresos/nuevo";
+  const id = uuid.safeParse(String(formData.get("ingreso") ?? ""));
+  if (!id.success) backWithError(back, "Ingreso inválido");
+  const limpio = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
+  const cambios = { remito: limpio("remito", 80), invoice: limpio("factura", 80), notes: limpio("notas", 1000) };
+  const { data: antes } = await db().from("stock_entries").select("remito, invoice, notes").eq("id", id.data).maybeSingle();
+  if (!antes) backWithError(back, "Ingreso inexistente");
+  const { error } = await db().from("stock_entries").update(cambios).eq("id", id.data);
+  if (error) backWithError(back, error.message);
+  await db().from("audit_logs").insert({
+    actor: user.alias, action: "stock_entry:edit", entity: "stock_entries", entity_id: id.data,
+    detail: { antes, despues: cambios },
+  });
+  okRedirect(back, "Datos del ingreso actualizados");
+}
+
 // corrige el vencimiento de un lote (no toca stock)
 export async function editarVencimientoLote(formData: FormData) {
   const user = await requireRole("ADMIN", "MANAGER");

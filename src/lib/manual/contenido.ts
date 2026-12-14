@@ -103,7 +103,7 @@ export const MANUAL: Capitulo[] = [
       L([
         "Lista con lo que queda de cada lote (o \"Agotado\"), estado y filtros.",
         solo("**Asignar lote a stock existente:** para stock cargado sin lote; no cambia el total.", ENCARGADA),
-        "**Nuevo lote:** con cantidad se suma como ingreso. En la ficha del lote: historial, cambiar estado, corregir vencimiento y **Abrir / Cerrar caja**.",
+        "**Nuevo lote:** con cantidad se suma como ingreso. En la ficha del lote: historial, cambiar estado, **corregir el código** (ej. B3301 → B3301/B3311 si el paso 1 y el paso 2 vienen con lotes distintos; no mueve stock y se ve el código nuevo en todos sus ingresos y ventas), corregir vencimiento y **Abrir / Cerrar caja**.",
       ]),
       T(["Estado del lote", "Qué significa"], [
         ["**Liberado**", "Normal, se puede vender."],
@@ -131,7 +131,7 @@ export const MANUAL: Capitulo[] = [
       L([
         "**Historial de ingresos** (abajo de todo): los últimos ingresos con buscador. Tocando uno ves el detalle, **Ver remito / Ver factura** y, si faltan, **Adjuntar**.",
         "Si entra un producto que tiene preventas, después de confirmar aparece el reparto.",
-        "Si la mercadería viene de una **orden de compra**, se recibe desde la orden con **Recibir mercadería**, y conviene subir ahí mismo la **foto del remito** de esa entrega. Si llega en partes, cada entrega se carga por separado con su remito. En la orden, **Recepciones de esta orden** muestra cada entrega con lo que entró, el lote, quién la cargó y **Ver remito / Ver factura**; arriba dice cuántas tienen foto del remito. Las que no tienen quedan en amarillo con **Falta la foto del remito: adjuntala**, para subirla después.",
+        "Si la mercadería viene de una **orden de compra**, se recibe desde la orden con **Recibir mercadería**, y conviene subir ahí mismo la **foto del remito** de esa entrega. Si llega en partes, cada entrega se carga por separado con su remito. En la orden, **Recepciones de esta orden** muestra cada entrega con lo que entró, el lote, quién la cargó y **Ver remito / Ver factura**; arriba dice cuántas tienen foto del remito. Las que no tienen quedan en amarillo con **Falta la foto del remito: adjuntala**, para subirla después. Con **Editar datos** se corrige el N° de remito, el N° de factura y las notas (no cambia el stock); tocando el **código del lote** se va a su ficha para corregirlo.",
         "Los kits no se ingresan: se arman desde Productos.",
       ]),
       A("Algunos productos vienen del laboratorio en otra unidad. **MONODOSIS 1 y 2**: el remito cuenta **blisters** y nosotros **pares** (1 blister = 2 pares). Al elegir el producto aparece un recuadro amarillo: poné lo que dice el remito (por ejemplo 30.000 blisters) y el sistema carga solo los pares (60.000). El costo unitario va por par (precio del blister ÷ 2).", "Ojo con la unidad del remito", "ambar"),
