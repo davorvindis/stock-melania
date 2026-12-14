@@ -7,6 +7,8 @@ import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { OrdenForm } from "@/components/orden-form";
+import { ArchivoComprobante } from "@/components/archivo-comprobante";
+import { adjuntarComprobante } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -238,17 +240,74 @@ export default async function DetalleOrden({
 
       {ingresos.length > 0 && (
         <Card className="mb-4">
-          <h2 className="mb-2 font-semibold">Ingresos de esta orden</h2>
-          <ul className="space-y-1 text-sm">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Recepciones de esta orden ({ingresos.length})</h2>
+            <span className={`text-xs font-medium ${ingresos.every((e) => e.remito_path) ? "text-emerald-700" : "text-amber-800"}`}>
+              {ingresos.filter((e) => e.remito_path).length} de {ingresos.length} con foto del remito
+            </span>
+          </div>
+          <div className="space-y-2">
             {ingresos.map((e) => (
-              <li key={e.id}>
-                {fmtDate(e.entry_date)}
-                {e.remito ? ` · remito ${e.remito}` : ""}
-                {e.invoice ? ` · factura ${e.invoice}` : ""}
-                {e.actor ? ` · cargó ${e.actor}` : ""}
-              </li>
+              <div key={e.id} className={`rounded-xl border p-3 ${e.remito_path ? "border-line bg-white" : "border-amber-300 bg-amber-50"}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span>
+                    <b>{fmtDate(e.entry_date)}</b>
+                    <span className="text-sm text-soft">
+                      {e.remito ? ` · remito ${e.remito}` : ""}
+                      {e.invoice ? ` · factura ${e.invoice}` : ""}
+                      {e.actor ? ` · cargó ${e.actor}` : ""}
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap gap-3 text-sm">
+                    {e.remito_path && (
+                      <a href={`/api/comprobantes/${e.id}?tipo=remito`} target="_blank" className="font-medium text-rose-deep hover:underline">
+                        Ver remito →
+                      </a>
+                    )}
+                    {e.invoice_path && (
+                      <a href={`/api/comprobantes/${e.id}?tipo=factura`} target="_blank" className="font-medium text-rose-deep hover:underline">
+                        Ver factura →
+                      </a>
+                    )}
+                  </span>
+                </div>
+                <ul className="mt-1 text-sm">
+                  {e.lines.map((l) => (
+                    <li key={l.id}>
+                      {fmtQty(l.quantity)} {l.product.unit} × {l.product.name}
+                      {l.lot ? <span className="text-soft"> · lote {l.lot.code}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+                {e.notes && <p className="mt-1 text-sm text-soft">📝 {e.notes}</p>}
+                {can(user, "ingresos") && (
+                  <details className="mt-2" open={!e.remito_path}>
+                    <summary className="cursor-pointer text-xs font-medium text-rose-deep">
+                      {e.remito_path ? "Reemplazar remito o adjuntar factura" : "Falta la foto del remito: adjuntala"}
+                    </summary>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {(["remito", "factura"] as const).map((tipo) => {
+                        const tiene = tipo === "remito" ? e.remito_path : e.invoice_path;
+                        return (
+                          <form key={tipo} action={adjuntarComprobante} className="flex flex-wrap items-end gap-2 rounded-lg bg-blush-50 p-2">
+                            <input type="hidden" name="ingreso" value={e.id} />
+                            <input type="hidden" name="tipo" value={tipo} />
+                            <input type="hidden" name="volver" value={`/compras/${orden.id}`} />
+                            <div className="min-w-0 flex-1">
+                              <ArchivoComprobante name="archivo" label={tipo === "remito" ? "Foto del remito" : "Foto de la factura"} required />
+                            </div>
+                            <SubmitButton className="rounded-lg bg-rose-deep px-3 py-1.5 text-xs font-semibold text-white">
+                              {tiene ? "Reemplazar" : "Adjuntar"}
+                            </SubmitButton>
+                          </form>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
+              </div>
             ))}
-          </ul>
+          </div>
         </Card>
       )}
 

@@ -124,7 +124,7 @@ export default async function NuevoIngreso({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <ArchivoComprobante name="remito_foto" label="Foto del remito" />
+            <ArchivoComprobante name="remito_foto" label={orden ? "Foto del remito de esta entrega (queda en la orden de compra)" : "Foto del remito"} />
             <ArchivoComprobante name="factura_foto" label="Foto de la factura" />
           </div>
 

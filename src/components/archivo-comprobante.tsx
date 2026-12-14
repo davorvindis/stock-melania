@@ -63,7 +63,7 @@ export function ArchivoComprobante({ name, label, required = false }: { name: st
         onChange={alElegir}
         className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-line file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-rose-deep"
       />
-      <p className="mt-1 text-xs text-soft">{procesando ? "Preparando la foto…" : info || "Foto o PDF (opcional)"}</p>
+      <p className="mt-1 text-xs text-soft">{procesando ? "Preparando la foto…" : info || (required ? "Foto o PDF" : "Foto o PDF (opcional)")}</p>
     </div>
   );
 }

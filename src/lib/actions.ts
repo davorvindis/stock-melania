@@ -157,7 +157,9 @@ export async function registrarIngreso(formData: FormData) {
 // adjuntar (o reemplazar) la foto del remito o la factura de un ingreso ya registrado
 export async function adjuntarComprobante(formData: FormData) {
   const user = await requireSection("ingresos");
-  const back = "/ingresos/nuevo";
+  // desde la orden de compra se vuelve a la orden; si no, al historial de ingresos
+  const volver = String(formData.get("volver") ?? "");
+  const back = /^\/compras\/[0-9a-f-]{36}$/i.test(volver) ? volver : "/ingresos/nuevo";
   const id = uuid.safeParse(String(formData.get("ingreso") ?? ""));
   if (!id.success) backWithError(back, "Ingreso inválido");
   const tipo = formData.get("tipo") === "factura" ? "factura" : "remito";
