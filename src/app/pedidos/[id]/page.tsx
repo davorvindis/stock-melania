@@ -14,6 +14,8 @@ import { transferirDelStoreParaPedido } from "@/lib/actions";
 import { Card, Flash, PageTitle, input, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { marcarAvisoCliente } from "@/lib/pedidos-aviso-actions";
+import { mensajeRetiro, telefonoWhatsApp } from "@/lib/whatsapp";
+import { BotonWhatsApp } from "@/components/boton-whatsapp";
 import { esDemorado } from "@/lib/pedidos-listos";
 import { getFeriados } from "@/lib/feriados";
 import { badgeEntrega, badgeEstado, demorado, metodoEntrega } from "@/components/pedido-badge";
@@ -50,6 +52,19 @@ export default async function PedidoPage({ params, searchParams }: { params: Pro
   // armado y listo: falta que salga (despacho o retiro por el local); el botón principal sigue el método de Wix
   const puedeEntregar = p.state === "PROCESSED" && p.channel_type !== "POS" && !p.delivery_status && aSacar.length === 0;
   const esRetiro = metodoEntrega(p).clave === "RETIRO";
+  // teléfono de la clienta (de Wix) para el aviso por WhatsApp de "listo para retirar"
+  const telWhatsApp =
+    puedeEntregar && esRetiro && !p.customer_notified_at
+      ? await db()
+          .from("channel_orders")
+          .select("fact:raw->billingInfo->contactDetails->>phone, recibe:raw->recipientInfo->contactDetails->>phone, envio:raw->shippingInfo->logistics->shippingDestination->contactDetails->>phone")
+          .eq("id", p.id)
+          .maybeSingle()
+          .then(({ data }) => {
+            const t = data as { fact: string | null; recibe: string | null; envio: string | null } | null;
+            return telefonoWhatsApp(t?.recibe) ?? telefonoWhatsApp(t?.envio) ?? telefonoWhatsApp(t?.fact);
+          })
+      : null;
   const envioWix = ({ MOTO: "MOTOMENSAJERÍA", CORREO: "CORREO ARGENTINO" } as Record<string, string>)[metodoEntrega(p).clave];
   // si el botón no coincide con cómo se cargó el pedido en Wix, el cartel lo avisa fuerte
   const confirmarEntrega = (e: "DISPATCHED" | "PICKED_UP") =>
@@ -456,10 +471,13 @@ export default async function PedidoPage({ params, searchParams }: { params: Pro
                   <span>
                     <b>{esDemorado(p.processed_at, feriados) ? "Hace más de 1 día hábil que está listo y" : "Todavía"} nadie le avisó a la clienta</b> que lo puede pasar a buscar.
                   </span>
-                  <form action={marcarAvisoCliente}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <SubmitButton className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Avisé a la clienta</SubmitButton>
-                  </form>
+                  <div className="flex flex-wrap items-start gap-2">
+                    <BotonWhatsApp telefono={telWhatsApp} texto={mensajeRetiro(p.customer, p.number)} />
+                    <form action={marcarAvisoCliente}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <SubmitButton className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Avisé a la clienta</SubmitButton>
+                    </form>
+                  </div>
                 </div>
               )}
             </div>

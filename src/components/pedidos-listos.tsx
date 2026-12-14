@@ -41,7 +41,7 @@ export function TarjetaPedidosListos({ r }: { r: ResumenListos }) {
         </div>
       </div>
       <p className="mt-2 text-xs text-soft">
-        Avisale a la clienta cuando su pedido está listo para retirar y tocá <b>Avisé a la clienta</b> en el pedido.
+        Avisale a la clienta cuando su pedido está listo para retirar (desde el pedido, con <b>Avisar por WhatsApp</b>) y tocá <b>Avisé a la clienta</b>.
       </p>
     </Card>
   );
