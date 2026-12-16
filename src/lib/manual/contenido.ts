@@ -404,7 +404,7 @@ export const MANUAL: Capitulo[] = [
         { s: ["preventa_consulta"] },
       ),
       N([
-        "**+ Nueva preventa:** cliente, N° de pedido, canal, fecha y productos. No mueve stock: queda anotada.",
+        "**+ Nueva preventa:** cliente, N° de pedido, canal, fecha y productos (elegí cada producto de la lista que se despliega al escribir). No mueve stock: queda anotada. Si falta algo (por ejemplo pusiste monto abonado sin medio de pago), aparece un aviso en rojo **arriba del botón Guardar** y lo cargado no se borra: corregilo y volvé a guardar. Se guardó cuando arriba de todo sale en verde **Preventa de … cargada**.",
         "Cuando entra la mercadería y se carga el Nuevo ingreso, aparece **Preventas para repartir**, primero las más viejas. Revisá y tocá **Confirmar y registrar las ventas**.",
         "Si llegó menos, se reparte lo que alcanza y el resto sigue pendiente.",
         "Desde la preventa también podés **Entregar desde el stock** o **Cancelar** con motivo.",

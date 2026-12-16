@@ -9,6 +9,7 @@ import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { LineasPreventa } from "@/components/lineas-preventa";
+import { FormNuevaPreventa } from "@/components/form-nueva-preventa";
 import { BotonPdf } from "@/components/boton-pdf";
 import { nombreArchivoComprobante } from "@/lib/comprobante-preventa";
 
@@ -34,7 +35,7 @@ function SelectMedio({ requerido }: { requerido?: boolean }) {
   );
 }
 
-type SP = { ok?: string; error?: string; estado?: string; q?: string };
+type SP = { ok?: string; error?: string; estado?: string; q?: string; form?: string };
 
 export default async function PreventaPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -83,7 +84,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <PageTitle>Preventa</PageTitle>
-      <Flash ok={sp.ok} error={sp.error} />
+      <Flash ok={sp.ok} error={sp.form === "nueva" ? undefined : sp.error} />
       {!completo && (
         <p className="mb-4 rounded-lg bg-blush-50 px-3 py-2 text-sm text-soft">
           Solo consulta: ves qué está prevendido y cuánto falta entregar de cada producto, para ir armando. Las entregas se registran desde el reparto del ingreso o
@@ -158,9 +159,22 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
 
       {completo && (
       <Card className="mb-4">
-        <details open={!!sp.error || preventas.length === 0}>
+        <details open={sp.form === "nueva" || preventas.length === 0}>
           <summary className="cursor-pointer font-semibold text-rose-deep">+ Nueva preventa</summary>
-          <form action={crearPreventa} className="mt-3 grid gap-3 sm:grid-cols-4">
+          <FormNuevaPreventa
+            action={crearPreventa}
+            errorServidor={sp.form === "nueva" ? sp.error : undefined}
+            pie={
+              <>
+                <SubmitButton className="rounded-lg bg-rose-deep px-5 py-2.5 font-semibold text-white hover:bg-rose-deeper">
+                  Guardar preventa
+                </SubmitButton>
+                <p className="mt-2 text-xs text-soft">
+                  No mueve stock: queda reservada hasta que entre la mercadería. Al cargar el ingreso te va a aparecer para entregarla.
+                </p>
+              </>
+            }
+          >
             <div className="sm:col-span-2">
               <label className={label}>Cliente *</label>
               <input type="text" name="cliente" required placeholder="ej. Gabriela Messynger" className={input} />
@@ -201,15 +215,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
               <label className={label}>Productos *</label>
               <LineasPreventa productos={opciones} />
             </div>
-            <div className="sm:col-span-4">
-              <SubmitButton className="rounded-lg bg-rose-deep px-5 py-2.5 font-semibold text-white hover:bg-rose-deeper">
-                Guardar preventa
-              </SubmitButton>
-              <p className="mt-2 text-xs text-soft">
-                No mueve stock: queda reservada hasta que entre la mercadería. Al cargar el ingreso te va a aparecer para entregarla.
-              </p>
-            </div>
-          </form>
+          </FormNuevaPreventa>
         </details>
       </Card>
       )}

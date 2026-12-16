@@ -41,7 +41,8 @@ const MEDIOS = ["TRANSFERENCIA", "EFECTIVO", "MERCADO_PAGO", "OTRO"] as const;
 
 export async function crearPreventa(formData: FormData) {
   const user = await requireSection("preventa");
-  const back = "/preventa";
+  // los errores se muestran al lado del botón Guardar del formulario de nueva preventa
+  const back = "/preventa?form=nueva";
   const parsed = preventaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) volverConError(back, parsed.error.issues[0].message);
   const d = parsed.data;
@@ -93,7 +94,7 @@ export async function crearPreventa(formData: FormData) {
       detail: { preventa: pv.id, cliente: d.cliente, monto: abonado, medio },
     });
   }
-  volverOk(back, `Preventa de ${d.cliente} cargada`);
+  volverOk("/preventa", `Preventa de ${d.cliente} cargada`);
 }
 
 export async function cancelarPreventa(formData: FormData) {
