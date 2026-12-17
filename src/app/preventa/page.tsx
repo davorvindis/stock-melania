@@ -7,6 +7,8 @@ import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, getRe
 import { anularPagoPreventa, cancelarPreventa, crearPreventa, editarPreventa, entregarPreventas, fijarReservaPreventa, registrarPagoPreventa } from "@/lib/preventa-actions";
 import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
+import { getResumenTanda, TANDA_MONODOSIS } from "@/lib/tanda-monodosis";
+import { AvisoTopeMonodosis } from "@/components/tanda-monodosis";
 import { SubmitButton } from "@/components/submit-button";
 import { LineasPreventa } from "@/components/lineas-preventa";
 import { FormNuevaPreventa } from "@/components/form-nueva-preventa";
@@ -43,7 +45,14 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
   // solo consulta (ej. Depósito para ir armando): lista y cantidades, sin montos ni acciones
   const completo = can(user, "preventa");
   const sp = await searchParams;
-  const [preventas, productos, balances, { reservas }] = await Promise.all([getPreventas(), getProducts(), getBalances(), getReservasPreventa()]);
+  const [preventas, productos, balances, { reservas }, tanda] = await Promise.all([
+    getPreventas(),
+    getProducts(),
+    getBalances(),
+    getReservasPreventa(),
+    // cuánto queda para prevender de la tanda de Monodosis 1 y 2 (quien carga preventas)
+    completo ? getResumenTanda().catch(() => null) : Promise.resolve(null),
+  ]);
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 
   const abiertas = preventas.filter((p) => p.status === "PENDIENTE" || p.status === "PARCIAL");
@@ -85,6 +94,14 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
     <div>
       <PageTitle>Preventa</PageTitle>
       <Flash ok={sp.ok} error={sp.form === "nueva" ? undefined : sp.error} />
+      {tanda && <AvisoTopeMonodosis r={tanda} />}
+      {tanda && !tanda.llegoAlTope && (
+        <p className="mb-3 rounded-lg bg-blush-50 px-3 py-2 text-sm">
+          <b>{TANDA_MONODOSIS.nombre}:</b> vendidas o reservadas {fmtQty(tanda.vendidas)} (preventas, web, Store y mayoristas) · quedan{" "}
+          <b className={tanda.restanPreventa <= 2_000 ? "text-amber-700" : ""}>{fmtQty(tanda.restanPreventa)}</b> para prevender (tope{" "}
+          {fmtQty(tanda.tope)}).
+        </p>
+      )}
       {!completo && (
         <p className="mb-4 rounded-lg bg-blush-50 px-3 py-2 text-sm text-soft">
           Solo consulta: ves qué está prevendido y cuánto falta entregar de cada producto, para ir armando. Las entregas se registran desde el reparto del ingreso o

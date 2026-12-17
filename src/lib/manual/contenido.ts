@@ -4,7 +4,7 @@ import { A, ADMIN, ENCARGADA, L, N, P, S, T, solo, type Capitulo } from "./tipos
 // el mismo cambio (ver CLAUDE.md). Cada parte lleva `ver` con la pestaña o el rol que hace
 // falta para verla; lo que no tiene `ver` lo ven todos.
 
-export const ACTUALIZADO = "17 de noviembre de 2026";
+export const ACTUALIZADO = "17 de diciembre de 2026";
 
 export const MANUAL: Capitulo[] = [
   {
@@ -60,6 +60,10 @@ export const MANUAL: Capitulo[] = [
         "**Disponible por producto:** con botones para ver solo un tipo (Terminado, Monodosis, Kits, Packaging, Accesorios…) y su total. Igual que **bajo mínimo**, cuenta solo lo del Depósito y el Store: lo que está en un laboratorio no se cuenta hasta que vuelve.",
         "**Bajo stock mínimo:** lista los productos que tienen cargado un **stock mínimo** (en Productos) y están por debajo, incluidos los que se quedaron en 0, que aparecen primero con la etiqueta **SIN STOCK**. Un producto sin stock mínimo cargado no aparece aunque no haya.",
         "Ventas de los últimos 14 días (minorista y mayorista) y lo vendido en el mes. Si no tenés la pestaña Ventas, ves tus ventas.",
+        {
+          t: "**Monodosis 1 y 2: tanda de 120.000 pares:** cuántos pares están **vendidos o reservados** en total, que es lo que hay que entregar: preventas no canceladas (entregadas o no) + ventas sueltas de la web, el Store y mayoristas sin preventa + pedidos web pagados todavía sin armar. Al lado, cuántos **quedan para vender en preventa** hasta el tope de **110.000**, los **10.000 para nuestro stock** (venta minorista y mayorista chica hasta que llegue la próxima tanda, aprox. febrero) y cuántas hay **con sticker** para entregar o vender. Abajo, el detalle de la orden de compra: recibidas y cuántas faltan recibir, con sticker, **sin sticker en cuarentena** y **en One Pack pegando el sticker**. Se acomoda solo con los movimientos: las que llegaron sin sticker se mandan con **Envío a proveedor** (Cuarentena → One Pack) y cuando vuelven se cargan con una **Transferencia** (One Pack → Depósito), **no** como ingreso de la orden de compra, porque ya están contadas como recibidas. Lo nuevo que llega de la orden sí se carga como ingreso. La barra muestra lo vendido y una rayita en el tope. Cuando quedan 2.000 o menos para el tope se pone en amarillo; al llegar a 110.000 sale en rojo **Llegaste a las 110.000 vendidas: no realices más preventas**. La ven Joel, Mel y Yura.",
+          ver: { s: ["preventa"], r: ["ADMIN", "MANAGER"] },
+        },
         "**Avisos:** pedidos de Wix demorados o a revisar, **pedidos en espera** (con aviso cuando ya ingresó lo que esperaban), preventas con stock para entregar, conteos para revisar, lotes por vencer y productos bajo mínimo (ver *Avisos del Dashboard*).",
       ]),
     ],
@@ -402,6 +406,10 @@ export const MANUAL: Capitulo[] = [
       P(
         "**Solo consulta (Depósito):** ves las preventas pendientes con cliente, N° de pedido, productos y **cuánto falta entregar** de cada uno, y arriba el total prevendido por producto con el stock que hay hoy. Sirve para ir armando sin el Excel. No ves montos ni pagos y no podés crear, editar, cancelar ni entregar: las entregas salen del reparto del Nuevo ingreso o las hace Yura.",
         { s: ["preventa_consulta"] },
+      ),
+      P(
+        "**Tope de Monodosis 1 y 2:** arriba de todo dice cuántos pares están vendidos o reservados en total (preventas, web, Store y mayoristas) y cuántos **quedan para prevender** hasta 110.000 (la tanda es de 120.000 y 10.000 quedan para nuestro stock). Al llegar a 110.000 aparece un cartel rojo **no realices más preventas**: desde ahí no se cargan más preventas de Monodosis 1 y 2. El cartel avisa, no bloquea: si hay un caso especial, consultalo con Joel antes de cargarlo.",
+        { s: ["preventa"] },
       ),
       N([
         "**+ Nueva preventa:** cliente, N° de pedido, canal, fecha y productos (elegí cada producto de la lista que se despliega al escribir). No mueve stock: queda anotada. Si falta algo (por ejemplo pusiste monto abonado sin medio de pago), aparece un aviso en rojo **arriba del botón Guardar** y lo cargado no se borra: corregilo y volvé a guardar. Se guardó cuando arriba de todo sale en verde **Preventa de … cargada**.",

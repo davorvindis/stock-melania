@@ -1,0 +1,126 @@
+import "server-only";
+import { db } from "./db";
+import type { Profile } from "./auth";
+
+// Tanda de Monodosis 1 y 2 (orden de compra a One Pack por 120.000 pares).
+// Se vende en preventa hasta el tope; lo que queda (120.000 − tope) es para tener
+// stock propio de venta minorista y mayorista chica hasta que llegue la próxima tanda.
+// "Vendidas o reservadas" = lo que ya tenemos comprometido de la tanda:
+//   preventas no canceladas (entregadas o no) desde `desde`
+//   + ventas sueltas (web, Store, mayorista sin preventa) de los lotes de la tanda, sin las revertidas
+//     (las entregas de preventa no se suman: ya están en la preventa)
+//   + pedidos web pagados que todavía tienen pares reservados.
+// Para una tanda nueva: cambiar estos datos (y `desde`, para no contar la anterior).
+export const TANDA_MONODOSIS = {
+  nombre: "Monodosis 1 y 2",
+  productId: "f380663c-6774-462a-9233-6fe6dc1db7c0",
+  ordenCompraId: "ae616984-9396-40a6-b407-6eb104ccf4b5",
+  // ubicación del laboratorio (donde están mientras les pegan el sticker)
+  laboratorioId: "3a1b77b1-4c23-4760-9687-7c1eb30c4f74",
+  total: 120_000,
+  topePreventa: 110_000,
+  desde: "2026-10-01",
+  // los lotes de la tanda son los que entraron por ingreso desde la fecha de la orden de compra
+  lotesDesde: "2026-11-04",
+};
+
+// la ven Joel, Mel y Yura: administradores y gerentes con la pestaña Preventa habilitada a mano
+export function veTandaMonodosis(u: Profile): boolean {
+  return (u.role === "ADMIN" || u.role === "MANAGER") && u.permissions?.preventa === true;
+}
+
+export type ResumenTanda = {
+  total: number;
+  tope: number;
+  vendidas: number; // total vendido o reservado (lo que hay que entregar)
+  enPreventa: number;
+  preventas: number;
+  sueltasMinorista: number; // web y Store
+  sueltasMayorista: number; // mayorista sin preventa
+  pedidosWeb: number; // pedidos web pagados sin armar (reservados)
+  recibidas: number; // recibidas de la orden de compra (con y sin sticker)
+  sinSticker: number; // en cuarentena (llegaron sin sticker)
+  enLaboratorio: number; // mandadas a One Pack a pegar el sticker
+  conSticker: number; // recibidas − sin sticker − en el laboratorio
+  faltaRecibir: number;
+  restanPreventa: number;
+  stockPropio: number;
+  llegoAlTope: boolean;
+};
+
+export async function getResumenTanda(): Promise<ResumenTanda> {
+  const t = TANDA_MONODOSIS;
+  const cli = db();
+  const [lineas, oc, saldos, ingresos, entregas, reversiones, reservas] = await Promise.all([
+    cli
+      .from("preorder_lines")
+      .select("quantity, preorder:preorders!inner(id, status, order_date)")
+      .eq("product_id", t.productId)
+      .neq("preorder.status", "CANCELADA")
+      .gte("preorder.order_date", t.desde),
+    cli.from("purchase_order_lines").select("quantity, received_qty").eq("order_id", t.ordenCompraId).eq("product_id", t.productId),
+    cli.from("stock_balances").select("quantity, location:locations(id, is_quarantine)").eq("product_id", t.productId).gt("quantity", 0),
+    cli.from("inventory_movements").select("lot_id").eq("product_id", t.productId).eq("type", "RECEIPT").gte("occurred_at", t.lotesDesde).not("lot_id", "is", null),
+    cli.from("preorder_deliveries").select("movement_id, line:preorder_lines!inner(product_id)").eq("line.product_id", t.productId).range(0, 9999),
+    cli.from("inventory_movements").select("reversal_of").eq("product_id", t.productId).eq("type", "REVERSAL").range(0, 9999),
+    cli.from("reservations").select("quantity, consumed, released").eq("product_id", t.productId).eq("status", "ACTIVE"),
+  ]);
+  for (const r of [lineas, oc, saldos, ingresos, entregas, reversiones, reservas]) if (r.error) throw new Error(r.error.message);
+
+  // dónde están los pares (cuarentena = sin sticker; One Pack = pegando el sticker)
+  const filasSaldo = (saldos.data ?? []) as unknown as { quantity: number; location: { id: string; is_quarantine: boolean } }[];
+  const sumar = (f: (l: { id: string; is_quarantine: boolean }) => boolean) =>
+    filasSaldo.filter((r) => f(r.location)).reduce((s, r) => s + Number(r.quantity), 0);
+  const sinSticker = sumar((l) => l.is_quarantine);
+  const enLaboratorio = sumar((l) => l.id === t.laboratorioId);
+
+  // preventas
+  const filas = (lineas.data ?? []) as unknown as { quantity: number; preorder: { id: string } }[];
+  const enPreventa = filas.reduce((s, l) => s + Number(l.quantity), 0);
+  const preventas = new Set(filas.map((l) => l.preorder.id)).size;
+
+  // ventas sueltas de los lotes de la tanda (sin entregas de preventa ni revertidas)
+  const lotes = [...new Set((ingresos.data ?? []).map((m) => m.lot_id as string))];
+  let sueltasMinorista = 0;
+  let sueltasMayorista = 0;
+  if (lotes.length > 0) {
+    const ventas = await cli
+      .from("inventory_movements")
+      .select("id, type, quantity")
+      .eq("product_id", t.productId)
+      .in("type", ["SALE", "WHOLESALE_SALE"])
+      .in("lot_id", lotes)
+      .range(0, 49999);
+    if (ventas.error) throw new Error(ventas.error.message);
+    const dePreventa = new Set((entregas.data ?? []).map((d) => d.movement_id as string));
+    const revertidas = new Set((reversiones.data ?? []).map((r) => r.reversal_of as string));
+    for (const v of ventas.data ?? []) {
+      if (dePreventa.has(v.id) || revertidas.has(v.id)) continue;
+      if (v.type === "SALE") sueltasMinorista += Number(v.quantity);
+      else sueltasMayorista += Number(v.quantity);
+    }
+  }
+  const pedidosWeb = (reservas.data ?? []).reduce((s, r) => s + Number(r.quantity) - Number(r.consumed) - Number(r.released), 0);
+
+  const vendidas = enPreventa + sueltasMinorista + sueltasMayorista + pedidosWeb;
+  const recibidas = (oc.data ?? []).reduce((s, l) => s + Number(l.received_qty), 0);
+  return {
+    total: t.total,
+    tope: t.topePreventa,
+    vendidas,
+    enPreventa,
+    preventas,
+    sueltasMinorista,
+    sueltasMayorista,
+    pedidosWeb,
+    recibidas,
+    sinSticker,
+    enLaboratorio,
+    conSticker: Math.max(0, recibidas - sinSticker - enLaboratorio),
+    faltaRecibir: Math.max(0, t.total - recibidas),
+    restanPreventa: Math.max(0, t.topePreventa - vendidas),
+    // lo que queda para nosotros: 120.000 menos el tope (o menos lo vendido, si se pasó del tope)
+    stockPropio: Math.max(0, t.total - Math.max(vendidas, t.topePreventa)),
+    llegoAlTope: vendidas >= t.topePreventa,
+  };
+}
