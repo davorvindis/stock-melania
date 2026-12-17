@@ -47,6 +47,7 @@ export type ResumenTanda = {
   apartadoPreventa: number; // reservado para preventa
   libre: number; // stock con sticker − apartado preventa − pedidos web
   otrasSalidas: number; // roturas, uso interno, kits armados
+  ajusteRecuento: number; // neto de ajustes por recuento en los lotes de la tanda (negativo = faltante)
   recibidas: number; // recibidas de la orden de compra (con y sin sticker)
   sinSticker: number; // en cuarentena (llegaron sin sticker)
   enLaboratorio: number; // mandadas a One Pack a pegar el sticker
@@ -96,12 +97,13 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
   const lotes = [...new Set((ingresos.data ?? []).map((m) => m.lot_id as string))];
   let sueltasMinorista = 0;
   let sueltasMayorista = 0;
+  let ajusteRecuento = 0;
   if (lotes.length > 0) {
     const ventas = await cli
       .from("inventory_movements")
-      .select("id, type, quantity")
+      .select("id, type, quantity, from_location_id, to_location_id")
       .eq("product_id", t.productId)
-      .in("type", ["SALE", "WHOLESALE_SALE"])
+      .in("type", ["SALE", "WHOLESALE_SALE", "COUNT_ADJUSTMENT"])
       .in("lot_id", lotes)
       .range(0, 49999);
     if (ventas.error) throw new Error(ventas.error.message);
@@ -109,7 +111,9 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     const revertidas = new Set((reversiones.data ?? []).map((r) => r.reversal_of as string));
     for (const v of ventas.data ?? []) {
       if (dePreventa.has(v.id) || revertidas.has(v.id)) continue;
-      if (v.type === "SALE") sueltasMinorista += Number(v.quantity);
+      // ajuste por recuento: sale de una ubicación = faltante; entra = sobrante
+      if (v.type === "COUNT_ADJUSTMENT") ajusteRecuento += v.to_location_id ? Number(v.quantity) : -Number(v.quantity);
+      else if (v.type === "SALE") sueltasMinorista += Number(v.quantity);
       else sueltasMayorista += Number(v.quantity);
     }
   }
@@ -129,7 +133,8 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     apartadoPreventa,
     libre: Math.max(0, stockConSticker - apartadoPreventa - pedidosWeb),
     // lo que entró con sticker y no está ni entregado ni en stock (roturas, uso interno, kits)
-    otrasSalidas: Math.max(0, conSticker - entregadas - stockConSticker),
+    otrasSalidas: Math.max(0, conSticker - entregadas - stockConSticker + ajusteRecuento),
+    ajusteRecuento,
     tope: t.topePreventa,
     vendidas,
     enPreventa,

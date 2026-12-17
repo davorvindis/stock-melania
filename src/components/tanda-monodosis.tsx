@@ -106,6 +106,12 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
           📦 Recibidas de la orden de One Pack: <b>{fmtQty(r.recibidas)}</b> de {fmtQty(r.total)}
           {r.faltaRecibir > 0 && <> · faltan recibir <b>{fmtQty(r.faltaRecibir)}</b></>} · con sticker {fmtQty(r.conSticker)}
         </li>
+        {r.ajusteRecuento < 0 && (
+          <li className="text-red-800">
+            ⚠ Faltante por recuento físico: <b>{fmtQty(-r.ajusteRecuento)}</b> (ajustado en Stock; ver motivo en Movimientos)
+          </li>
+        )}
+        {r.ajusteRecuento > 0 && <li>Sobrante por recuento físico: {fmtQty(r.ajusteRecuento)}</li>}
         {r.otrasSalidas > 0 && <li>Roturas, uso interno y kits armados: {fmtQty(r.otrasSalidas)}</li>}
       </ul>
     </Card>
