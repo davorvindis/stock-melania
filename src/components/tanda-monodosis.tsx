@@ -16,7 +16,17 @@ export function AvisoTopeMonodosis({ r }: { r: ResumenTanda }) {
   );
 }
 
-// tarjeta del Dashboard: cuánto se vendió en preventa de la tanda de 120.000
+function Dato({ titulo, valor, detalle, color = "text-ink" }: { titulo: string; valor: number; detalle: React.ReactNode; color?: string }) {
+  return (
+    <div className="rounded-lg border border-line p-3">
+      <div className="text-xs font-medium text-soft">{titulo}</div>
+      <div className={`font-display text-4xl leading-none ${color}`}>{fmtQty(valor)}</div>
+      <div className="mt-1 text-xs text-soft">{detalle}</div>
+    </div>
+  );
+}
+
+// tarjeta del Dashboard: la tanda de 120.000 pares separada por estado
 export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
   const pct = (n: number) => `${Math.min(100, (n / r.total) * 100)}%`;
   const cerca = !r.llegoAlTope && r.restanPreventa <= 2_000;
@@ -31,43 +41,57 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
         </Link>
       </div>
       <AvisoTopeMonodosis r={r} />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div>
-          <div className="text-xs text-soft">Vendidas o reservadas</div>
-          <div className={`font-display text-4xl leading-none ${r.llegoAlTope ? "text-red-700" : "text-ink"}`}>{fmtQty(r.vendidas)}</div>
-          <div className="text-xs text-soft">lo que hay que entregar en total</div>
-        </div>
-        <div>
-          <div className="text-xs text-soft">Quedan para vender en preventa</div>
-          <div className={`font-display text-4xl leading-none ${r.llegoAlTope ? "text-red-700" : cerca ? "text-amber-700" : "text-ink"}`}>
-            {fmtQty(r.restanPreventa)}
-          </div>
-          <div className="text-xs text-soft">hasta {fmtQty(r.tope)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-soft">Para nuestro stock</div>
-          <div className="font-display text-4xl leading-none text-ink">{fmtQty(r.stockPropio)}</div>
-          <div className="text-xs text-soft">minorista y mayorista chico</div>
-        </div>
-        <div>
-          <div className="text-xs text-soft">Con sticker, para entregar o vender</div>
-          <div className="font-display text-4xl leading-none text-ink">{fmtQty(r.conSticker)}</div>
-          <div className="text-xs text-soft">de {fmtQty(r.recibidas)} recibidas de One Pack</div>
-        </div>
+
+      {/* vendido de la tanda contra el tope */}
+      <p className="text-sm">
+        Vendidas en total: <b className={r.llegoAlTope ? "text-red-700" : ""}>{fmtQty(r.vendidas)}</b> · quedan{" "}
+        <b className={r.llegoAlTope ? "text-red-700" : cerca ? "text-amber-700" : ""}>{fmtQty(r.restanPreventa)}</b> para vender en
+        preventa (tope {fmtQty(r.tope)}) · {fmtQty(r.stockPropio)} para nuestro stock
+      </p>
+      <div className="relative mt-2 h-3 overflow-hidden rounded-full bg-blush-100">
+        <div className={`h-full ${r.llegoAlTope ? "bg-red-500" : "bg-rose-deep"}`} style={{ width: pct(r.vendidas) }} />
+        <div className="absolute inset-y-0 border-l-2 border-ink/60" style={{ left: pct(r.tope) }} />
       </div>
-      {/* de dónde están los pares de la orden de compra: se acomoda solo con los movimientos */}
+      <div className="mt-1 text-xs text-soft">
+        La rayita marca el tope de {fmtQty(r.tope)}; de ahí a {fmtQty(r.total)} es nuestro stock.
+      </div>
+
+      {/* por estado */}
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Dato
+          titulo="Vendidas, pendientes de entrega"
+          valor={r.pendienteEntrega}
+          detalle={
+            <>
+              {fmtQty(r.preventaPendiente)} de preventas · {fmtQty(r.pedidosWeb)} de pedidos web sin armar
+            </>
+          }
+        />
+        <Dato
+          titulo="Ya entregadas (salieron del stock)"
+          valor={r.entregadas}
+          detalle={
+            <>
+              {fmtQty(r.preventaEntregada)} de preventas · {fmtQty(r.sueltasMinorista)} web y Store · {fmtQty(r.sueltasMayorista)} mayoristas sin
+              preventa
+            </>
+          }
+        />
+        <Dato
+          titulo="Stock disponible con sticker"
+          valor={r.stockConSticker}
+          color="text-emerald-800"
+          detalle={
+            <>
+              {fmtQty(r.apartadoPreventa)} apartadas para preventa · {fmtQty(r.pedidosWeb)} para pedidos web ·{" "}
+              <b className="text-emerald-800">{fmtQty(r.libre)} libres para vender</b>
+            </>
+          }
+        />
+      </div>
+
+      {/* lo que no se puede usar todavía y lo que falta de la orden */}
       <ul className="mt-3 space-y-0.5 rounded-lg bg-blush-50 px-3 py-2 text-xs">
-        <li>
-          🧾 Vendidas o reservadas: <b>{fmtQty(r.vendidas)}</b> = preventas {fmtQty(r.enPreventa)} ({r.preventas}) · web y Store{" "}
-          {fmtQty(r.sueltasMinorista)} · mayoristas sin preventa {fmtQty(r.sueltasMayorista)} · pedidos web por armar {fmtQty(r.pedidosWeb)}
-        </li>
-        <li>
-          📦 Recibidas de la orden: <b>{fmtQty(r.recibidas)}</b> de {fmtQty(r.total)}
-          {r.faltaRecibir > 0 && <> · faltan recibir <b>{fmtQty(r.faltaRecibir)}</b></>}
-        </li>
-        <li>
-          ✅ Con sticker (entregadas, vendidas o en stock): <b>{fmtQty(r.conSticker)}</b>
-        </li>
         {r.sinSticker > 0 && (
           <li className="text-red-800">
             ⛔ Sin sticker en cuarentena: <b>{fmtQty(r.sinSticker)}</b> (no se pueden entregar ni vender)
@@ -78,15 +102,12 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
             🏷️ En One Pack pegando el sticker: <b>{fmtQty(r.enLaboratorio)}</b>
           </li>
         )}
+        <li>
+          📦 Recibidas de la orden de One Pack: <b>{fmtQty(r.recibidas)}</b> de {fmtQty(r.total)}
+          {r.faltaRecibir > 0 && <> · faltan recibir <b>{fmtQty(r.faltaRecibir)}</b></>} · con sticker {fmtQty(r.conSticker)}
+        </li>
+        {r.otrasSalidas > 0 && <li>Roturas, uso interno y kits armados: {fmtQty(r.otrasSalidas)}</li>}
       </ul>
-      {/* barra: vendido en preventa, lo que queda hasta el tope y la parte para nuestro stock */}
-      <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-blush-100">
-        <div className={`h-full ${r.llegoAlTope ? "bg-red-500" : "bg-rose-deep"}`} style={{ width: pct(r.vendidas) }} />
-        <div className="absolute inset-y-0 border-l-2 border-ink/60" style={{ left: pct(r.tope) }} />
-      </div>
-      <div className="mt-1 text-xs text-soft">
-        La rayita marca el tope ({fmtQty(r.tope)} vendidas o reservadas); de ahí a {fmtQty(r.total)} es nuestro stock.
-      </div>
     </Card>
   );
 }

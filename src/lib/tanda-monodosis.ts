@@ -38,6 +38,15 @@ export type ResumenTanda = {
   sueltasMinorista: number; // web y Store
   sueltasMayorista: number; // mayorista sin preventa
   pedidosWeb: number; // pedidos web pagados sin armar (reservados)
+  // por estado (como lo pidió Yura)
+  pendienteEntrega: number; // vendidas que todavía no se entregaron: preventa pendiente + pedidos web sin armar
+  preventaPendiente: number;
+  entregadas: number; // ya salieron del stock: entregas de preventa + ventas sueltas
+  preventaEntregada: number;
+  stockConSticker: number; // hoy en Depósito y Store (sin cuarentena ni laboratorio)
+  apartadoPreventa: number; // reservado para preventa
+  libre: number; // stock con sticker − apartado preventa − pedidos web
+  otrasSalidas: number; // roturas, uso interno, kits armados
   recibidas: number; // recibidas de la orden de compra (con y sin sticker)
   sinSticker: number; // en cuarentena (llegaron sin sticker)
   enLaboratorio: number; // mandadas a One Pack a pegar el sticker
@@ -51,10 +60,10 @@ export type ResumenTanda = {
 export async function getResumenTanda(): Promise<ResumenTanda> {
   const t = TANDA_MONODOSIS;
   const cli = db();
-  const [lineas, oc, saldos, ingresos, entregas, reversiones, reservas] = await Promise.all([
+  const [lineas, oc, saldos, ingresos, entregas, reversiones, reservas, holds] = await Promise.all([
     cli
       .from("preorder_lines")
-      .select("quantity, preorder:preorders!inner(id, status, order_date)")
+      .select("quantity, delivered, preorder:preorders!inner(id, status, order_date)")
       .eq("product_id", t.productId)
       .neq("preorder.status", "CANCELADA")
       .gte("preorder.order_date", t.desde),
@@ -64,8 +73,9 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     cli.from("preorder_deliveries").select("movement_id, line:preorder_lines!inner(product_id)").eq("line.product_id", t.productId).range(0, 9999),
     cli.from("inventory_movements").select("reversal_of").eq("product_id", t.productId).eq("type", "REVERSAL").range(0, 9999),
     cli.from("reservations").select("quantity, consumed, released").eq("product_id", t.productId).eq("status", "ACTIVE"),
+    cli.from("preorder_holds").select("quantity").eq("product_id", t.productId),
   ]);
-  for (const r of [lineas, oc, saldos, ingresos, entregas, reversiones, reservas]) if (r.error) throw new Error(r.error.message);
+  for (const r of [lineas, oc, saldos, ingresos, entregas, reversiones, reservas, holds]) if (r.error) throw new Error(r.error.message);
 
   // dónde están los pares (cuarentena = sin sticker; One Pack = pegando el sticker)
   const filasSaldo = (saldos.data ?? []) as unknown as { quantity: number; location: { id: string; is_quarantine: boolean } }[];
@@ -75,8 +85,11 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
   const enLaboratorio = sumar((l) => l.id === t.laboratorioId);
 
   // preventas
-  const filas = (lineas.data ?? []) as unknown as { quantity: number; preorder: { id: string } }[];
+  const filas = (lineas.data ?? []) as unknown as { quantity: number; delivered: number; preorder: { id: string } }[];
   const enPreventa = filas.reduce((s, l) => s + Number(l.quantity), 0);
+  const preventaEntregada = filas.reduce((s, l) => s + Number(l.delivered), 0);
+  const stockConSticker = sumar((l) => !l.is_quarantine && l.id !== t.laboratorioId);
+  const apartadoPreventa = (holds.data ?? []).reduce((s, h) => s + Number(h.quantity), 0);
   const preventas = new Set(filas.map((l) => l.preorder.id)).size;
 
   // ventas sueltas de los lotes de la tanda (sin entregas de preventa ni revertidas)
@@ -104,8 +117,19 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
 
   const vendidas = enPreventa + sueltasMinorista + sueltasMayorista + pedidosWeb;
   const recibidas = (oc.data ?? []).reduce((s, l) => s + Number(l.received_qty), 0);
+  const conSticker = Math.max(0, recibidas - sinSticker - enLaboratorio);
+  const entregadas = preventaEntregada + sueltasMinorista + sueltasMayorista;
   return {
     total: t.total,
+    pendienteEntrega: enPreventa - preventaEntregada + pedidosWeb,
+    preventaPendiente: enPreventa - preventaEntregada,
+    entregadas,
+    preventaEntregada,
+    stockConSticker,
+    apartadoPreventa,
+    libre: Math.max(0, stockConSticker - apartadoPreventa - pedidosWeb),
+    // lo que entró con sticker y no está ni entregado ni en stock (roturas, uso interno, kits)
+    otrasSalidas: Math.max(0, conSticker - entregadas - stockConSticker),
     tope: t.topePreventa,
     vendidas,
     enPreventa,
@@ -116,7 +140,7 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     recibidas,
     sinSticker,
     enLaboratorio,
-    conSticker: Math.max(0, recibidas - sinSticker - enLaboratorio),
+    conSticker,
     faltaRecibir: Math.max(0, t.total - recibidas),
     restanPreventa: Math.max(0, t.topePreventa - vendidas),
     // lo que queda para nosotros: 120.000 menos el tope (o menos lo vendido, si se pasó del tope)
