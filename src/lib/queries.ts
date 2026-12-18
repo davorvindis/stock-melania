@@ -6,14 +6,14 @@ export type BalanceRow = {
   quantity: number;
   product: { id: string; sku: string; name: string; unit: string; min_stock: number; type: string };
   lot: { id: string; code: string; status: LotStatus; expires_on: string | null; sealed: boolean } | null;
-  location: { id: string; name: string; is_quarantine: boolean };
+  location: { id: string; name: string; is_quarantine: boolean; supplier_id?: string | null };
 };
 
 export async function getBalances(): Promise<BalanceRow[]> {
   const { data, error } = await db()
     .from("stock_balances")
     .select(
-      "id, quantity, product:products(id, sku, name, unit, min_stock, type), lot:lots(id, code, status, expires_on, sealed), location:locations(id, name, is_quarantine)"
+      "id, quantity, product:products(id, sku, name, unit, min_stock, type), lot:lots(id, code, status, expires_on, sealed), location:locations(id, name, is_quarantine, supplier_id)"
     )
     .gt("quantity", 0)
     .order("quantity", { ascending: false });
@@ -29,7 +29,7 @@ export async function getBalancesAt(fecha: string): Promise<BalanceRow[]> {
     cli.rpc("stock_at", { p_date: fecha }),
     cli.from("products").select("id, sku, name, unit, min_stock, type"),
     cli.from("lots").select("id, code, status, expires_on, sealed"),
-    cli.from("locations").select("id, name, is_quarantine"),
+    cli.from("locations").select("id, name, is_quarantine, supplier_id"),
   ]);
   for (const r of [saldos, productos, lotes, ubicaciones]) if (r.error) throw new Error(r.error.message);
   const prod = new Map((productos.data ?? []).map((p) => [p.id, p]));
@@ -210,6 +210,9 @@ export const TIPOS_PRODUCTO_LABEL: Record<string, string> = {
 };
 
 // mismos filtros para la pantalla de Stock y su Excel
+export const UBICACION_LABS = "labs";
+export const UBICACION_VENTA = "venta";
+
 export function filtrarBalances(balances: BalanceRow[], f: FiltrosStock): BalanceRow[] {
   let rows = balances;
   if (f.q) {
@@ -225,10 +228,16 @@ export function filtrarBalances(balances: BalanceRow[], f: FiltrosStock): Balanc
     const l = f.lote.trim().toLowerCase();
     rows = rows.filter((b) => (l === "sin" ? !b.lot : (b.lot?.code ?? "").toLowerCase().includes(l)));
   }
-  if (f.ubicacion) rows = rows.filter((b) => b.location.id === f.ubicacion);
+  // "labs" = todos los laboratorios/proveedores juntos (sin Depósito, Store ni Cuarentena)
+  if (f.ubicacion === UBICACION_LABS) rows = rows.filter((b) => !!b.location.supplier_id);
+  // "venta" = Depósito + Store (lo que se puede vender: sin laboratorios ni cuarentena)
+  else if (f.ubicacion === UBICACION_VENTA) rows = rows.filter((b) => !b.location.supplier_id && !b.location.is_quarantine);
+  else if (f.ubicacion) rows = rows.filter((b) => b.location.id === f.ubicacion);
   if (f.tipo) rows = rows.filter((b) => b.product.type === f.tipo);
   if (f.disp === "si") rows = rows.filter(isAvailable);
   if (f.disp === "no") rows = rows.filter((b) => !isAvailable(b));
+  // como la tarjeta del Dashboard: en ubicación de cuarentena o con lote bloqueado/vencido
+  if (f.disp === "bloq") rows = rows.filter((b) => b.location.is_quarantine || (!!b.lot && b.lot.status !== "ACTIVE"));
   if (f.disp === "cero") rows = [];
   return rows;
 }

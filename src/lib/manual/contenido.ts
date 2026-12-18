@@ -4,7 +4,7 @@ import { A, ADMIN, ENCARGADA, L, N, P, S, T, solo, type Capitulo } from "./tipos
 // el mismo cambio (ver CLAUDE.md). Cada parte lleva `ver` con la pestaña o el rol que hace
 // falta para verla; lo que no tiene `ver` lo ven todos.
 
-export const ACTUALIZADO = "17 de diciembre de 2026";
+export const ACTUALIZADO = "18 de diciembre de 2026";
 
 export const MANUAL: Capitulo[] = [
   {
@@ -56,7 +56,7 @@ export const MANUAL: Capitulo[] = [
     bloques: [
       P("**Para qué sirve:** ver de un vistazo cómo está todo hoy."),
       L([
-        "Arriba: **unidades físicas** (todo lo de Melania, esté donde esté), **disponibles para venta** (Depósito + Store, sin lo reservado para pedidos ni lo bloqueado: es lo mismo que muestra la web), **en laboratorios** (mercadería de Melania que está en los proveedores), en cuarentena y productos bajo stock mínimo.",
+        "Arriba: **unidades físicas** (todo lo de Melania, esté donde esté), **disponibles para venta** (Depósito + Store, sin lo reservado para pedidos ni lo bloqueado: es lo mismo que muestra la web), **en laboratorios** (mercadería de Melania que está en los proveedores), en cuarentena y productos bajo stock mínimo. **Tocá cualquiera de esas tarjetas para ver el detalle:** te lleva a Stock con el filtro ya puesto (por ejemplo, *En laboratorios* muestra qué hay en cada laboratorio, con lote) y *Bajo mínimo* baja hasta la lista.",
         "**Disponible por producto:** con botones para ver solo un tipo (Terminado, Monodosis, Kits, Packaging, Accesorios…) y su total. Igual que **bajo mínimo**, cuenta solo lo del Depósito y el Store: lo que está en un laboratorio no se cuenta hasta que vuelve.",
         "**Bajo stock mínimo:** lista los productos que tienen cargado un **stock mínimo** (en Productos) y están por debajo, incluidos los que se quedaron en 0, que aparecen primero con la etiqueta **SIN STOCK**. Un producto sin stock mínimo cargado no aparece aunque no haya.",
         "Ventas de los últimos 14 días (minorista y mayorista) y lo vendido en el mes. Si no tenés la pestaña Ventas, ves tus ventas.",
@@ -80,7 +80,7 @@ export const MANUAL: Capitulo[] = [
         "**Por lote y ubicación:** un renglón por cada producto + lote + ubicación.",
         "**Reservado y Disponible:** lo reservado son unidades apartadas para pedidos web ya pagados; siguen en el Depósito pero no se pueden vender a otra persona.",
         "**Sincronizado al stock de Wix:** el cartel verde de arriba avisa que la web está mostrando nuestro stock y cuándo se actualizó. Los productos que se publican en Wix llevan la marca **✓ Wix**. Si el cartel se pone amarillo, avisale a Joel.",
-        "**Filtros:** buscar; N° de lote (escribí *sin* para lo que no tiene lote); tipo de producto; ubicación; disponible; Solo productos en 0.",
+        "**Filtros:** buscar; N° de lote (escribí *sin* para lo que no tiene lote); tipo de producto; ubicación (una sola, **Depósito + Store** o **Todos los laboratorios** juntos); disponible (incluye **En cuarentena / bloqueado**); Solo productos en 0. Con **Por lote y ubicación** ves en qué laboratorio está cada cosa.",
         "**Stock al día:** elegí una fecha pasada y ves el stock que había al cierre de ese día.",
         "**Caja cerrada:** los lotes guardados en caja cerrada se ven con un candado. Cuentan en el total pero no se venden ni se mueven hasta tocar **Abrir caja**.",
         "**Blisters sin separar:** la Monodosis Botox viene en **blister x4** y también se vende suelta. Al lado de las sueltas se ve cuántos blisters quedan sin separar, por ejemplo *+ 28.214 blister x4 sin separar*.",

@@ -27,9 +27,10 @@ export function Card({ children, className = "" }: { children: React.ReactNode; 
   );
 }
 
-export function Stat({ label, value, alert = false, hint }: { label: string; value: string | number; alert?: boolean; hint?: string }) {
-  return (
-    <Card>
+// tarjeta de número; con href, toda la tarjeta es un link al detalle de lo que cuenta
+export function Stat({ label, value, alert = false, hint, href }: { label: string; value: string | number; alert?: boolean; hint?: string; href?: string }) {
+  const contenido = (
+    <>
       <div className="text-sm text-soft">{label}</div>
       <div
         className={`mt-1 font-display text-5xl leading-none ${alert ? "text-red-700" : "text-ink"}`}
@@ -37,7 +38,14 @@ export function Stat({ label, value, alert = false, hint }: { label: string; val
         {value}
       </div>
       {hint && <div className="mt-1 text-xs text-soft">{hint}</div>}
-    </Card>
+      {href && <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>}
+    </>
+  );
+  if (!href) return <Card>{contenido}</Card>;
+  return (
+    <a href={href} className="block rounded-xl border border-line bg-white p-4 transition hover:border-blush hover:shadow-sm">
+      {contenido}
+    </a>
   );
 }
 

@@ -54,6 +54,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // aviso de cierre de caja: solo administradores con la pestaña (Joel y Mel)
   const veCierres = user.role === "ADMIN" && can(user, "caja");
   const vePedidos = can(user, "pedidos");
+  const veStock = can(user, "stock");
   // salud de la conexión con Wix: Joel, Mel y Yura (admin / encargada)
   const veSaludWix = user.role === "ADMIN" || user.role === "MANAGER" || user.role === "VIEWER";
   // campaña de descuentos en curso (Black Friday): la ve quien tiene Ventas
@@ -196,15 +197,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Stat label="Unidades físicas" value={fmtQty(fisico)} hint="Todo lo de Melania, esté donde esté" />
+        <Stat label="Unidades físicas" value={fmtQty(fisico)} hint="Todo lo de Melania, esté donde esté" href={veStock ? "/stock" : undefined} />
         <Stat
           label="Disponibles para venta"
           value={fmtQty(resumen.disponibleVenta)}
+          href={veStock ? "/stock?ubicacion=venta&disp=si" : undefined}
           hint={`Depósito + Store${resumen.reservado > 0 ? `, sin ${fmtQty(resumen.reservado)} reservadas para pedidos` : ""}${resumen.reservadoPreventa > 0 ? `${resumen.reservado > 0 ? " ni" : ", sin"} ${fmtQty(resumen.reservadoPreventa)} reservadas para preventa` : ""}`}
         />
-        <Stat label="En laboratorios" value={fmtQty(resumen.enLaboratorios)} hint="De Melania, en proveedores" />
-        <Stat label="En cuarentena / bloqueado" value={fmtQty(enCuarentena)} alert={enCuarentena > 0} />
-        <Stat label="Productos bajo mínimo" value={bajoMinimo.length} alert={bajoMinimo.length > 0} />
+        <Stat
+          label="En laboratorios"
+          value={fmtQty(resumen.enLaboratorios)}
+          hint="De Melania, en proveedores"
+          href={veStock ? "/stock?ubicacion=labs&vista=lote" : undefined}
+        />
+        <Stat label="En cuarentena / bloqueado" value={fmtQty(enCuarentena)} alert={enCuarentena > 0} href={veStock ? "/stock?disp=bloq&vista=lote" : undefined} />
+        <Stat label="Productos bajo mínimo" value={bajoMinimo.length} alert={bajoMinimo.length > 0} href={bajoMinimo.length > 0 ? "#bajo-minimo" : undefined} />
       </div>
 
       {tanda && <TarjetaTandaMonodosis r={tanda} />}
@@ -376,8 +383,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
 
       {bajoMinimo.length > 0 && (
-        <Card className="mt-4 border-red-200">
-          <h2 className="mb-2 font-semibold text-red-800">⚠ Bajo stock mínimo</h2>
+        <Card className="mt-4 scroll-mt-4 border-red-200">
+          <h2 id="bajo-minimo" className="mb-2 font-semibold text-red-800">⚠ Bajo stock mínimo</h2>
           <ul className="space-y-1 text-sm">
             {bajoMinimo.map((p) => (
               <li key={p.sku}>

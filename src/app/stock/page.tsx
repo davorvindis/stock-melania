@@ -1,7 +1,7 @@
 import { can, requireSection } from "@/lib/auth";
 import Link from "next/link";
 import { getEstadoWixStock, getReservados, getReservadosPreventa, type EstadoWixStock } from "@/lib/wix/queries";
-import { enCajaCerrada, filtrarBalances, getBalances, getBalancesAt, getLocations, getProducts, getSeparables, isAvailable, TIPOS_PRODUCTO_LABEL, type BalanceRow, type Separable } from "@/lib/queries";
+import { enCajaCerrada, filtrarBalances, getBalances, getBalancesAt, getLocations, getProducts, getSeparables, isAvailable, TIPOS_PRODUCTO_LABEL, UBICACION_LABS, UBICACION_VENTA, type BalanceRow, type Separable } from "@/lib/queries";
 import { ajustarStock, cambiarCajaLote, separarProducto } from "@/lib/actions";
 import { LOT_STATUS_LABELS, fmtQty, fmtDate } from "@/lib/types";
 import { Card, Flash, PageTitle, SortTh, cmp, td, th, input } from "@/components/ui";
@@ -371,7 +371,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       (p) => p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)
     );
   }
-  const mostrarSinStock = (!sp.disp || sp.disp === "cero") && !sp.lote;
+  // los productos en 0 en todas partes no aplican cuando se mira un grupo de ubicaciones
+  const mostrarSinStock = (!sp.disp || sp.disp === "cero") && !sp.lote && sp.ubicacion !== UBICACION_LABS;
 
   let rows = filtrarBalances(balances, sp);
 
@@ -519,6 +520,8 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         </select>
         <select name="ubicacion" defaultValue={sp.ubicacion ?? ""} className={`${input} lg:col-span-2`}>
           <option value="">Todas las ubicaciones</option>
+          <option value={UBICACION_VENTA}>Depósito + Store</option>
+          <option value={UBICACION_LABS}>Todos los laboratorios</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
@@ -543,6 +546,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
               <option value="">Disponible y no disp.</option>
               <option value="si">Solo disponible</option>
               <option value="no">Solo no disponible</option>
+              <option value="bloq">En cuarentena / bloqueado</option>
               <option value="cero">Solo productos en 0</option>
             </select>
           )}
