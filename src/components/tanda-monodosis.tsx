@@ -26,6 +26,52 @@ function Dato({ titulo, valor, detalle, color = "text-ink" }: { titulo: string; 
   );
 }
 
+// tortita de avance de entregas: de lo vendido, cuánto ya se entregó y cuánto falta
+function TortaEntregas({ r }: { r: ResumenTanda }) {
+  const base = r.entregadas + r.pendienteEntrega;
+  if (base <= 0) return null;
+  const pEnt = (r.entregadas / base) * 100;
+  const fmtPct = (n: number) => `${n.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
+  const basePrev = r.preventaEntregada + r.preventaPendiente;
+  const radio = 15.9155; // circunferencia = 100: el dash es directamente el porcentaje
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-line p-3">
+      <svg viewBox="0 0 36 36" className="h-28 w-28 shrink-0" role="img" aria-label={`${fmtPct(pEnt)} entregadas`}>
+        <circle cx="18" cy="18" r={radio} fill="none" strokeWidth="4.5" className="stroke-red-500" />
+        <circle
+          cx="18"
+          cy="18"
+          r={radio}
+          fill="none"
+          strokeWidth="4.5"
+          strokeDasharray={`${pEnt} ${100 - pEnt}`}
+          transform="rotate(-90 18 18)"
+          className="stroke-emerald-300"
+        />
+        <text x="18" y="18" textAnchor="middle" dominantBaseline="central" className="fill-ink text-[7px] font-semibold">
+          {Math.round(pEnt)}%
+        </text>
+      </svg>
+      <div className="space-y-1 text-sm">
+        <div className="text-xs font-medium text-soft">Avance de entregas (sobre {fmtQty(base)} vendidas)</div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block h-3 w-3 rounded-sm bg-emerald-300" />
+          Ya entregadas: <b>{fmtPct(pEnt)}</b> ({fmtQty(r.entregadas)})
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block h-3 w-3 rounded-sm bg-red-500" />
+          Pendientes de entrega: <b>{fmtPct(100 - pEnt)}</b> ({fmtQty(r.pendienteEntrega)})
+        </div>
+        {basePrev > 0 && (
+          <div className="text-xs text-soft">
+            Solo preventas: {fmtPct((r.preventaEntregada / basePrev) * 100)} entregado ({fmtQty(r.preventaEntregada)} de {fmtQty(basePrev)})
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // tarjeta del Dashboard: la tanda de 120.000 pares separada por estado
 export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
   const pct = (n: number) => `${Math.min(100, (n / r.total) * 100)}%`;
@@ -89,6 +135,8 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
           }
         />
       </div>
+
+      <TortaEntregas r={r} />
 
       {/* lo que no se puede usar todavía y lo que falta de la orden */}
       <ul className="mt-3 space-y-0.5 rounded-lg bg-blush-50 px-3 py-2 text-xs">
