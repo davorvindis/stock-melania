@@ -129,6 +129,28 @@ export const COMPONENTES = [
 // descuentos que se ofrecen a mayoristas sobre el precio minorista
 export const DESCUENTOS_MAYORISTA = [20, 30, 40, 45];
 
+export type ComponenteCombo = { item: string; cantidad: number };
+
+// componentes de un combo = suma (× cantidad) de los mismos componentes de sus ítems en ese mes.
+// Devuelve null si falta algún ítem (por ejemplo, lo renombraron o no está cargado en el mes).
+export function sumarCombo(
+  compuesto: ComponenteCombo[],
+  filas: Record<string, unknown>[]
+): Record<string, number | null> | null {
+  const porItem = new Map(filas.map((f) => [String(f.item), f]));
+  if (!compuesto.length || compuesto.some((c) => !porItem.has(c.item))) return null;
+  const out: Record<string, number | null> = {};
+  for (const [k] of COMPONENTES) {
+    let total: number | null = null;
+    for (const c of compuesto) {
+      const v = porItem.get(c.item)![k];
+      if (v != null) total = (total ?? 0) + Number(v) * c.cantidad;
+    }
+    out[k] = total == null ? null : Math.round(total * 100) / 100;
+  }
+  return out;
+}
+
 export type FilaCosto = {
   id: string;
   period: string;
@@ -146,6 +168,7 @@ export type FilaCosto = {
   total_cost: number; // neto, sin IVA
   sale_price: number | null; // con IVA
   iva_pct: number; // IVA que factura el proveedor (para mostrar el costo con IVA)
+  compuesto: ComponenteCombo[] | null; // combo: suma de otros ítems del mismo mes (se calcula solo)
   quote_note: string | null;
   notes: string | null;
   updated_by: string | null;

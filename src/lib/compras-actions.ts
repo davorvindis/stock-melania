@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "./db";
 import { requireSection } from "./auth";
-import { COMPONENTES, mesSiguiente } from "./compras";
+import { COMPONENTES, mesSiguiente, sumarCombo, type ComponenteCombo } from "./compras";
 
 function volverConError(path: string, msg: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
@@ -16,6 +16,21 @@ function volverOk(path: string, msg: string): never {
 }
 
 const uuid = z.string().uuid();
+
+// recalcula los combos del mes (suma de sus ítems). Se llama después de guardar cualquier ítem.
+async function recalcularCombos(periodo: string, actor: string) {
+  const { data } = await db().from("product_costs").select("*").eq("period", periodo);
+  const filas = (data ?? []) as Record<string, unknown>[];
+  for (const f of filas) {
+    const comp = f.compuesto as ComponenteCombo[] | null;
+    if (!comp?.length) continue;
+    const suma = sumarCombo(comp, filas);
+    if (!suma) continue; // falta un ítem: queda como estaba (la pantalla lo avisa)
+    const cambio = COMPONENTES.some(([k]) => (f[k] == null ? null : Number(f[k])) !== suma[k]);
+    if (!cambio) continue;
+    await db().from("product_costs").update({ ...suma, updated_by: actor, updated_at: new Date().toISOString() }).eq("id", f.id as string);
+  }
+}
 const fechaOpc = z
   .string()
   .optional()
@@ -250,16 +265,38 @@ export async function guardarCosto(formData: FormData) {
     updated_by: user.alias,
     updated_at: new Date().toISOString(),
   };
+  // combo: suma de otros ítems del mes (hasta 4). Si es combo, sus componentes se calculan solos.
+  const compuesto: ComponenteCombo[] = [];
+  for (let i = 0; i < 4; i++) {
+    const it = String(formData.get(`combo_item_${i}`) ?? "").trim();
+    if (!it) continue;
+    const cant = Number(formData.get(`combo_cant_${i}`) ?? 1);
+    if (!(cant > 0)) volverConError(back, `Cantidad inválida para ${it}`);
+    if (it === d.item) volverConError(back, "Un combo no puede contenerse a sí mismo");
+    compuesto.push({ item: it, cantidad: cant });
+  }
+  fila.compuesto = compuesto.length ? compuesto : null;
+
   // IVA: se guarda neto. Si los montos tipeados incluyen el IVA del proveedor, se pasan a neto.
   const ivaPct = Number(formData.get("iva_pct") ?? 21);
   if (![0, 10.5, 21].includes(ivaPct)) volverConError(back, "IVA del proveedor inválido");
-  const modo = String(formData.get("montos") ?? "");
-  if (modo !== "neto" && modo !== "con_iva") volverConError(back, "Elegí si los montos que cargaste son sin IVA o con IVA incluido");
+  const modo = compuesto.length ? "combo" : String(formData.get("montos") ?? "");
+  if (!compuesto.length && modo !== "neto" && modo !== "con_iva") volverConError(back, "Elegí si los montos que cargaste son sin IVA o con IVA incluido");
   const divisor = modo === "con_iva" ? 1 + ivaPct / 100 : 1;
-  for (const [k, label] of COMPONENTES) {
-    const v = numOpc(formData.get(k));
-    if (v !== null && !(v >= 0)) volverConError(back, `${label}: valor inválido`);
-    fila[k] = v === null ? null : Math.round((v / divisor) * 100) / 100;
+  if (compuesto.length) {
+    // los componentes salen de la suma de los ítems del mes
+    const { data: delMes } = await db().from("product_costs").select("*").eq("period", d.periodo);
+    const otros = ((delMes ?? []) as Record<string, unknown>[]);
+    if (compuesto.some((c) => otros.find((o) => o.item === c.item)?.compuesto)) volverConError(back, "Un combo no puede incluir otro combo");
+    const suma = sumarCombo(compuesto, otros);
+    if (!suma) volverConError(back, "Algún ítem del combo no está cargado en este mes");
+    Object.assign(fila, suma);
+  } else {
+    for (const [k, label] of COMPONENTES) {
+      const v = numOpc(formData.get(k));
+      if (v !== null && !(v >= 0)) volverConError(back, `${label}: valor inválido`);
+      fila[k] = v === null ? null : Math.round((v / divisor) * 100) / 100;
+    }
   }
   fila.iva_pct = ivaPct;
   fila.neto_desde = new Date().toISOString();
@@ -274,9 +311,10 @@ export async function guardarCosto(formData: FormData) {
   if (error) {
     volverConError(back, error.code === "23505" ? `"${d.item}" ya existe en este mes` : error.message);
   }
+  await recalcularCombos(d.periodo, user.alias);
   await db().from("audit_logs").insert({
     actor: user.alias, action: id ? "cost:update" : "cost:create", entity: "product_costs", entity_id: id,
-    detail: { item: d.item, periodo: d.periodo, precio, iva_pct: ivaPct, montos: modo },
+    detail: { item: d.item, periodo: d.periodo, precio, iva_pct: ivaPct, montos: modo, compuesto: fila.compuesto },
   });
   volverOk(back, `Costo de ${d.item} guardado`);
 }

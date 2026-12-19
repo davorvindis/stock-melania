@@ -295,6 +295,15 @@ export default async function Costos({
                           {f.item}
                         </Link>
                         {f.notes && <div className="text-xs text-soft">{f.notes}</div>}
+                        {f.compuesto?.length ? (
+                          <div className="text-xs text-soft">
+                            Combo:{" "}
+                            {f.compuesto.map((c) => `${c.cantidad !== 1 ? `${c.cantidad} × ` : ""}${c.item}`).join(" + ")}
+                            {f.compuesto.some((c) => !filas.some((x) => x.item === c.item)) && (
+                              <b className="block text-red-700">⚠ Falta algún ítem del combo en este mes: el costo no se está actualizando</b>
+                            )}
+                          </div>
+                        ) : null}
                       </td>
                       <td className={`${td} text-soft`}>{f.supplier?.name ?? "—"}</td>
                       <td className={`${td} whitespace-nowrap`}>
@@ -343,7 +352,7 @@ export default async function Costos({
                         );
                       })}
                       <EditorFila>
-                        <CostoForm periodo={periodo} fila={f} productos={listaProductos} proveedores={listaProveedores} />
+                        <CostoForm periodo={periodo} fila={f} productos={listaProductos} proveedores={listaProveedores} items={filas.map((x) => x.item)} />
                       </EditorFila>
                     </FilaTabla>
                   );
@@ -364,6 +373,7 @@ export default async function Costos({
               periodo={periodo ?? new Date().toISOString().slice(0, 8) + "01"}
               productos={listaProductos}
               proveedores={listaProveedores}
+              items={filas.map((x) => x.item)}
             />
           </div>
         </details>
