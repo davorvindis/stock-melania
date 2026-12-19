@@ -118,7 +118,9 @@ export function CierreEditor({
     const filas = lineas.filter((l) => l.kind === kind);
     const sub = totalesCierre(datos.lines.filter((l) => l.kind === kind), []);
     return (
-      <section className="rounded-xl border border-blush-100 bg-white p-3">
+      // en escritorio la tabla (1400px) no entra en el ancho de la página: la sección se
+      // estira al ancho de la ventana (centrada) y, si igual no entra, scrollea con barra visible
+      <section className="rounded-xl border border-blush-100 bg-white p-3 lg:relative lg:left-1/2 lg:w-[min(1600px,calc(100vw-2rem))] lg:-translate-x-1/2">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-xl tracking-wide">{titulo}</h2>
           <span className="text-sm text-soft">
@@ -127,7 +129,7 @@ export function CierreEditor({
           </span>
         </div>
         {/* escritorio: mismas columnas que la planilla */}
-        <div className="hidden overflow-x-auto lg:block">
+        <div className="scrollbar-visible hidden overflow-x-auto pb-1 lg:block">
           <table className="w-full min-w-[1400px] table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs font-semibold uppercase text-soft">

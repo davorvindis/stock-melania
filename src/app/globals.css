@@ -30,6 +30,19 @@ body {
   display: none;
 }
 
+/* scroll horizontal con barra siempre visible (en Mac la barra se esconde y no se nota que hay más) */
+.scrollbar-visible::-webkit-scrollbar {
+  height: 10px;
+}
+.scrollbar-visible::-webkit-scrollbar-track {
+  background: var(--color-blush-50, #fdf3f2);
+  border-radius: 9999px;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb {
+  background: var(--color-blush, #e8b4ae);
+  border-radius: 9999px;
+}
+
 /* armador de kits: rebote al soltar un producto en la caja */
 @keyframes pop {
   0% { transform: scale(0.92); opacity: 0.4; }
