@@ -56,7 +56,13 @@ export type ResumenTanda = {
   restanPreventa: number;
   stockPropio: number;
   llegoAlTope: boolean;
+  // preventas por estado de entrega (de este producto)
+  preventasCompletas: number;
+  preventasParciales: number;
+  sinEntrega: PreventaSinEntrega[]; // todavía no recibieron nada, de la más vieja a la más nueva
 };
+
+export type PreventaSinEntrega = { id: string; cliente: string; fecha: string; pedido: string | null; cantidad: number };
 
 export async function getResumenTanda(): Promise<ResumenTanda> {
   const t = TANDA_MONODOSIS;
@@ -64,7 +70,7 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
   const [lineas, oc, saldos, ingresos, entregas, reversiones, reservas, holds] = await Promise.all([
     cli
       .from("preorder_lines")
-      .select("quantity, delivered, preorder:preorders!inner(id, status, order_date)")
+      .select("quantity, delivered, preorder:preorders!inner(id, status, order_date, customer, order_ref, created_at)")
       .eq("product_id", t.productId)
       .neq("preorder.status", "CANCELADA")
       .gte("preorder.order_date", t.desde),
@@ -92,6 +98,22 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
   const stockConSticker = sumar((l) => !l.is_quarantine && l.id !== t.laboratorioId);
   const apartadoPreventa = (holds.data ?? []).reduce((s, h) => s + Number(h.quantity), 0);
   const preventas = new Set(filas.map((l) => l.preorder.id)).size;
+  // por preventa (puede tener más de un renglón del producto): sin nada, parcial o completa
+  type Pv = { id: string; customer: string; order_date: string; order_ref: string | null; created_at: string };
+  const porPreventa = new Map<string, { p: Pv; pedido: number; entregado: number }>();
+  for (const l of filas as unknown as { quantity: number; delivered: number; preorder: Pv }[]) {
+    const x = porPreventa.get(l.preorder.id) ?? { p: l.preorder, pedido: 0, entregado: 0 };
+    x.pedido += Number(l.quantity);
+    x.entregado += Number(l.delivered);
+    porPreventa.set(l.preorder.id, x);
+  }
+  const estados = [...porPreventa.values()];
+  const sinEntrega: PreventaSinEntrega[] = estados
+    .filter((x) => x.entregado <= 0 && x.pedido > 0)
+    .sort((a, b) => a.p.order_date.localeCompare(b.p.order_date) || a.p.created_at.localeCompare(b.p.created_at))
+    .map((x) => ({ id: x.p.id, cliente: x.p.customer, fecha: x.p.order_date, pedido: x.p.order_ref, cantidad: x.pedido }));
+  const preventasCompletas = estados.filter((x) => x.entregado >= x.pedido).length;
+  const preventasParciales = estados.filter((x) => x.entregado > 0 && x.entregado < x.pedido).length;
 
   // ventas sueltas de los lotes de la tanda (sin entregas de preventa ni revertidas)
   const lotes = [...new Set((ingresos.data ?? []).map((m) => m.lot_id as string))];
@@ -151,5 +173,8 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     // lo que queda para nosotros: 120.000 menos el tope (o menos lo vendido, si se pasó del tope)
     stockPropio: Math.max(0, t.total - Math.max(vendidas, t.topePreventa)),
     llegoAlTope: vendidas >= t.topePreventa,
+    preventasCompletas,
+    preventasParciales,
+    sinEntrega,
   };
 }

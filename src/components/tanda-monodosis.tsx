@@ -35,7 +35,7 @@ function TortaEntregas({ r }: { r: ResumenTanda }) {
   const basePrev = r.preventaEntregada + r.preventaPendiente;
   const radio = 15.9155; // circunferencia = 100: el dash es directamente el porcentaje
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-line p-3">
+    <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line p-3">
       <svg viewBox="0 0 36 36" className="h-28 w-28 shrink-0" role="img" aria-label={`${fmtPct(pEnt)} entregadas`}>
         <circle cx="18" cy="18" r={radio} fill="none" strokeWidth="4.5" className="stroke-red-500" />
         <circle
@@ -68,6 +68,57 @@ function TortaEntregas({ r }: { r: ResumenTanda }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// preventas que todavía no recibieron nada (cuando reciben algo pasan a "parciales" y salen de la lista)
+function PreventasSinEntrega({ r }: { r: ResumenTanda }) {
+  const n = r.sinEntrega.length;
+  const pares = r.sinEntrega.reduce((s, x) => s + x.cantidad, 0);
+  const fecha = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
+  return (
+    <div className="rounded-lg border border-line p-3 text-sm">
+      <div className="text-xs font-medium text-soft">Preventas por entrega</div>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className={`font-display text-4xl leading-none ${n > 0 ? "text-red-700" : "text-emerald-700"}`}>{n}</span>
+        <span>
+          {n === 1 ? "preventa todavía no recibió" : "preventas todavía no recibieron"} nada
+          {n > 0 && <> ({fmtQty(pares)} pares)</>}
+        </span>
+      </div>
+      <div className="mt-1 text-xs text-soft">
+        {r.preventasParciales} con entrega parcial · {r.preventasCompletas} completas
+      </div>
+      {n > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs font-medium text-rose-deep hover:underline">Ver detalle</summary>
+          <div className="mt-2 max-h-72 overflow-y-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-line text-left text-soft">
+                  <th className="py-1 pr-2 font-semibold">Fecha</th>
+                  <th className="py-1 pr-2 font-semibold">Cliente</th>
+                  <th className="py-1 text-right font-semibold">Pidió</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.sinEntrega.map((x) => (
+                  <tr key={x.id} className="border-b border-blush-100">
+                    <td className="py-1 pr-2 whitespace-nowrap">{fecha(x.fecha)}</td>
+                    <td className="py-1 pr-2">
+                      {x.cliente}
+                      {x.pedido && <span className="text-soft"> · {x.pedido}</span>}
+                    </td>
+                    <td className="py-1 text-right font-medium whitespace-nowrap">{fmtQty(x.cantidad)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-[11px] text-soft">Ordenadas de la más vieja a la más nueva. Cuando reciben algo pasan a parciales y salen de esta lista.</p>
+        </details>
+      )}
     </div>
   );
 }
@@ -136,7 +187,10 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
         />
       </div>
 
-      <TortaEntregas r={r} />
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <TortaEntregas r={r} />
+        <PreventasSinEntrega r={r} />
+      </div>
 
       {/* lo que no se puede usar todavía y lo que falta de la orden */}
       <ul className="mt-3 space-y-0.5 rounded-lg bg-blush-50 px-3 py-2 text-xs">
