@@ -123,6 +123,19 @@ function PreventasSinEntrega({ r }: { r: ResumenTanda }) {
   );
 }
 
+// versión para los chicos del Depósito: solo el avance de entregas (tortita + sin entrega)
+export function AvanceEntregasMonodosis({ r }: { r: ResumenTanda }) {
+  return (
+    <Card className="mt-4">
+      <h2 className="font-semibold">{TANDA_MONODOSIS.nombre}: entregas de preventa</h2>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <TortaEntregas r={r} />
+        <PreventasSinEntrega r={r} />
+      </div>
+    </Card>
+  );
+}
+
 // tarjeta del Dashboard: la tanda de 120.000 pares separada por estado
 export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
   const pct = (n: number) => `${Math.min(100, (n / r.total) * 100)}%`;

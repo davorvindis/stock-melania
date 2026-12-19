@@ -22,8 +22,8 @@ import { MovementCard, OrigenDestino } from "@/components/movement-card";
 import { HBarChart, DailyFlowChart } from "@/components/charts";
 import { campaniaEnDashboard, getResumenCampania, veMontosCampania } from "@/lib/black-friday";
 import { TarjetaCampania } from "@/components/campania";
-import { getResumenTanda, veTandaMonodosis } from "@/lib/tanda-monodosis";
-import { TarjetaTandaMonodosis } from "@/components/tanda-monodosis";
+import { getResumenTanda, veAvanceEntregas, veTandaMonodosis } from "@/lib/tanda-monodosis";
+import { AvanceEntregasMonodosis, TarjetaTandaMonodosis } from "@/components/tanda-monodosis";
 
 export const dynamic = "force-dynamic";
 
@@ -78,8 +78,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     // productos con stock mínimo: los que no tienen nada no aparecen en los saldos
     db().from("products").select("id, sku, name, type, min_stock").eq("active", true).gt("min_stock", 0).then((r) => r.data ?? []),
     campania ? getResumenCampania(campania).catch(() => null) : Promise.resolve(null),
-    // tanda de Monodosis 1 y 2: Joel, Mel y Yura
-    veTandaMonodosis(user) ? getResumenTanda().catch(() => null) : Promise.resolve(null),
+    // tanda de Monodosis 1 y 2: Joel, Mel y Yura (completa); Juan y Francisco (solo avance de entregas)
+    veAvanceEntregas(user) ? getResumenTanda().catch(() => null) : Promise.resolve(null),
   ]);
   // pagados hace más de 3 días hábiles sin procesar (la consulta trae los de más de 3 días corridos)
   const demorados = wix ? wix.demorados.filter((p) => demorado(p, feriados)) : [];
@@ -214,7 +214,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label="Productos bajo mínimo" value={bajoMinimo.length} alert={bajoMinimo.length > 0} href={bajoMinimo.length > 0 ? "#bajo-minimo" : undefined} />
       </div>
 
-      {tanda && <TarjetaTandaMonodosis r={tanda} />}
+      {tanda && (veTandaMonodosis(user) ? <TarjetaTandaMonodosis r={tanda} /> : <AvanceEntregasMonodosis r={tanda} />)}
 
       {resumenCampania && <TarjetaCampania r={resumenCampania} montos={veMontosCampania(user)} />}
 

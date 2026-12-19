@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import type { Profile } from "./auth";
+import { ubicacionFija, type Profile } from "./auth";
 
 // Tanda de Monodosis 1 y 2 (orden de compra a One Pack por 120.000 pares).
 // Se vende en preventa hasta el tope; lo que queda (120.000 − tope) es para tener
@@ -27,6 +27,12 @@ export const TANDA_MONODOSIS = {
 // la ven Joel, Mel y Yura: administradores y gerentes con la pestaña Preventa habilitada a mano
 export function veTandaMonodosis(u: Profile): boolean {
   return (u.role === "ADMIN" || u.role === "MANAGER") && u.permissions?.preventa === true;
+}
+
+// el avance de entregas (tortita + preventas sin entrega, sin montos) también lo ven los chicos del
+// Depósito (Juan y Francisco): operadores que no están atados a una ubicación (Karla está fija en el Store)
+export function veAvanceEntregas(u: Profile): boolean {
+  return veTandaMonodosis(u) || (u.role === "OPERATOR" && !ubicacionFija(u));
 }
 
 export type ResumenTanda = {
