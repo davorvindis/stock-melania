@@ -1,4 +1,5 @@
 import "server-only";
+import { sinIva } from "./iva";
 import { db } from "./db";
 import { can, type Profile } from "./auth";
 
@@ -303,7 +304,8 @@ export async function getResumenCampania(c: Campania): Promise<ResumenCampania> 
       monto: promo.reduce((s, r) => s + r.monto, 0),
       montoLista: promo.reduce((s, r) => s + r.montoLista, 0),
       costoConocido: conCosto.reduce((s, r) => s + (r.costo ?? 0), 0),
-      montoConCosto: conCosto.reduce((s, r) => s + r.monto, 0),
+      // sin IVA: el costo está neto (Costos), así que el margen se calcula neto contra neto
+      montoConCosto: sinIva(conCosto.reduce((s, r) => s + r.monto, 0)),
       sinCosto: promo.length - conCosto.length,
     },
     otros: [...otrosMap.values()].sort((a, b) => b.monto - a.monto),

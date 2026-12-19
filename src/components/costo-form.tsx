@@ -1,12 +1,15 @@
 import { SubmitButton } from "@/components/submit-button";
 import { guardarCosto, eliminarCosto } from "@/lib/compras-actions";
 import { COMPONENTES, type FilaCosto } from "@/lib/compras";
+import { IVAS_PROVEEDOR } from "@/lib/iva";
 
 const campo =
   "w-full rounded-lg border border-line bg-white px-2.5 py-2 text-sm focus:border-blush focus:outline-none focus:ring-2 focus:ring-blush-100";
 const etiqueta = "mb-1 block text-xs font-medium text-soft";
 
-// Alta/edición de un ítem de costo en un mes. El costo total es la suma de los componentes.
+// Alta/edición de un ítem de costo en un mes. El costo total es la suma de los componentes y se
+// guarda neto (sin IVA). Hay que elegir si los montos tipeados son netos o con IVA: si son con IVA,
+// se pasan a neto al guardar. Sin opción por defecto, para no dividir dos veces sin querer.
 export function CostoForm({
   periodo,
   fila,
@@ -51,6 +54,30 @@ export function CostoForm({
             </select>
           </div>
         </div>
+        <div className="grid gap-2 rounded-lg border border-blush-100 bg-white p-2.5 sm:grid-cols-2">
+          <div>
+            <label className={etiqueta}>IVA que factura el proveedor</label>
+            <select name="iva_pct" defaultValue={String(fila?.iva_pct ?? 21)} className={campo}>
+              {IVAS_PROVEEDOR.map(([v, l]) => (
+                <option key={v} value={String(v)}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          <fieldset>
+            <legend className={etiqueta}>Los montos de abajo son… *</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1.5 text-sm">
+              <label className="flex items-center gap-1.5">
+                <input type="radio" name="montos" value="neto" required /> sin IVA (neto)
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="radio" name="montos" value="con_iva" required /> con IVA incluido (los paso a neto)
+              </label>
+            </div>
+            {fila && <p className="mt-1 text-[11px] text-soft">Los que ves cargados ya están sin IVA.</p>}
+          </fieldset>
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {COMPONENTES.map(([k, l]) => (
             <div key={k}>
@@ -69,7 +96,7 @@ export function CostoForm({
         <div className="grid gap-2 sm:grid-cols-3">
           <div>
             <label className={etiqueta}>
-              Precio de venta minorista ($){fila?.product_id ? " — si el producto tiene precio en la lista, se usa ese" : ""}
+              Precio de venta minorista, con IVA ($){fila?.product_id ? " — si el producto tiene precio en la lista, se usa ese" : ""}
             </label>
             <input type="number" name="precio" min="0" step="0.01" defaultValue={fila?.sale_price ?? ""} className={campo} />
           </div>

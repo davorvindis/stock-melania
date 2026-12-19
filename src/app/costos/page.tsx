@@ -3,6 +3,7 @@ import { requireSection } from "@/lib/auth";
 import { getProducts, getSuppliers } from "@/lib/queries";
 import {
   DESCUENTOS_MAYORISTA,
+  ganancia,
   getCostos,
   getPeriodos,
   margen,
@@ -14,6 +15,7 @@ import {
 import { copiarMes } from "@/lib/compras-actions";
 import { conPrecioDeLista, getCostosPorProducto } from "@/lib/precios";
 import { fmtMoney } from "@/lib/types";
+import { conIva, sinIva } from "@/lib/iva";
 import { Card, Flash, PageTitle, input, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { CostoForm } from "@/components/costo-form";
@@ -198,8 +200,10 @@ export default async function Costos({
       {periodo && filas.length > 0 && (
         <Card className="mb-4">
           <p className="mb-3 text-xs text-soft">
-            <b>Margen</b> = ganancia sobre el precio de venta. <b>Mayorista</b>: margen que queda aplicando cada
-            descuento al precio minorista, y entre paréntesis cuánto recibís por unidad (rojo = pierde plata, ámbar = menos de 20%).
+            <b>Costo</b> sin IVA (el IVA de las compras es crédito fiscal); abajo, lo que se paga con IVA. <b>Precio de venta</b> con
+            IVA (lo que paga la clienta); abajo, sin IVA. <b>Ganancia</b> y <b>margen</b> se calculan sin IVA: ganancia = precio sin IVA − costo,
+            margen = ganancia sobre el precio sin IVA. <b>Mayorista</b>: margen que queda aplicando cada descuento al precio minorista, y
+            entre paréntesis cuánto paga por unidad, con IVA (rojo = pierde plata, ámbar = menos de 20%).
             {anterior && ` Las flechas comparan contra ${nombreMes(anterior)}.`} Tocá un ítem para ver su evolución.
           </p>
           <form method="get" className="mb-3 flex flex-wrap gap-2">
@@ -268,9 +272,9 @@ export default async function Costos({
                 <tr className="border-b border-line">
                   <th className={th}>Ítem</th>
                   <th className={th}>Proveedor</th>
-                  <th className={th}>Costo</th>
-                  <th className={th}>Precio venta</th>
-                  <th className={th}>Ganancia</th>
+                  <th className={th}>Costo (sin IVA)</th>
+                  <th className={th}>Precio venta (con IVA)</th>
+                  <th className={th}>Ganancia (sin IVA)</th>
                   <th className={th}>Margen</th>
                   {DESCUENTOS_MAYORISTA.map((d) => (
                     <th key={d} className={`${th} text-center`}>
@@ -296,10 +300,14 @@ export default async function Costos({
                       <td className={`${td} whitespace-nowrap`}>
                         {fmtMoney(costo)}
                         <Variacion v={variacion(costo, p ? Number(p.total_cost) : null)} />
+                        <span className="block text-[11px] text-soft">
+                          {Number(f.iva_pct) > 0 ? `con IVA ${fmtPesos(conIva(costo, Number(f.iva_pct)))}` : "proveedor sin IVA"}
+                        </span>
                       </td>
                       <td className={`${td} whitespace-nowrap`}>
                         {fmtMoney(precio)}
                         <Variacion v={variacion(precio, p?.sale_price != null ? Number(p.sale_price) : null)} invertir />
+                        {precio != null && <span className="block text-[11px] text-soft">sin IVA {fmtPesos(sinIva(precio))}</span>}
                         {f.precio_de_lista && <span className="block text-[11px] text-soft">de la lista de precios</span>}
                         {f.precio_de_lista &&
                           (f.ultima_suba ? (
@@ -320,7 +328,7 @@ export default async function Costos({
                             <span className="block text-[11px] text-soft">Sin subas registradas</span>
                           ))}
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>{precio != null ? fmtMoney(precio - costo) : "—"}</td>
+                      <td className={`${td} whitespace-nowrap`}>{precio != null ? fmtMoney(ganancia(precio, costo)) : "—"}</td>
                       <td className={`${td} ${claseMargen(margen(precio, costo))}`}>{pct(margen(precio, costo))}</td>
                       {DESCUENTOS_MAYORISTA.map((d) => {
                         const recibis = precio != null ? precio * (1 - d / 100) : null;
@@ -329,7 +337,7 @@ export default async function Costos({
                           <td key={d} className={`${td} whitespace-nowrap text-center text-xs`}>
                             <span className={claseMargen(m)}>{pct(m, 0)}</span>
                             {recibis != null && (
-                              <span className="block text-[11px] text-soft">(recibís {fmtPesos(recibis)})</span>
+                              <span className="block text-[11px] text-soft">(paga {fmtPesos(recibis)})</span>
                             )}
                           </td>
                         );

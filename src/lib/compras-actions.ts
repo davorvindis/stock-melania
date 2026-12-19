@@ -250,11 +250,19 @@ export async function guardarCosto(formData: FormData) {
     updated_by: user.alias,
     updated_at: new Date().toISOString(),
   };
+  // IVA: se guarda neto. Si los montos tipeados incluyen el IVA del proveedor, se pasan a neto.
+  const ivaPct = Number(formData.get("iva_pct") ?? 21);
+  if (![0, 10.5, 21].includes(ivaPct)) volverConError(back, "IVA del proveedor inválido");
+  const modo = String(formData.get("montos") ?? "");
+  if (modo !== "neto" && modo !== "con_iva") volverConError(back, "Elegí si los montos que cargaste son sin IVA o con IVA incluido");
+  const divisor = modo === "con_iva" ? 1 + ivaPct / 100 : 1;
   for (const [k, label] of COMPONENTES) {
     const v = numOpc(formData.get(k));
     if (v !== null && !(v >= 0)) volverConError(back, `${label}: valor inválido`);
-    fila[k] = v;
+    fila[k] = v === null ? null : Math.round((v / divisor) * 100) / 100;
   }
+  fila.iva_pct = ivaPct;
+  fila.neto_desde = new Date().toISOString();
   const precio = numOpc(formData.get("precio"));
   if (precio !== null && !(precio >= 0)) volverConError(back, "Precio de venta inválido");
   fila.sale_price = precio;
@@ -268,7 +276,7 @@ export async function guardarCosto(formData: FormData) {
   }
   await db().from("audit_logs").insert({
     actor: user.alias, action: id ? "cost:update" : "cost:create", entity: "product_costs", entity_id: id,
-    detail: { item: d.item, periodo: d.periodo, precio },
+    detail: { item: d.item, periodo: d.periodo, precio, iva_pct: ivaPct, montos: modo },
   });
   volverOk(back, `Costo de ${d.item} guardado`);
 }

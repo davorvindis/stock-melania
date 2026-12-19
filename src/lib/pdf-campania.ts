@@ -177,7 +177,7 @@ export async function armarPdfCampania(r: ResumenCampania, montos: boolean, logo
     `${r.promo.length} producto(s), ${fmtQty(pt.unidades)} u. vendidas` +
       (montos
         ? ` · cobrado ${pesos(pt.monto)} · a precio de lista hubiera sido ${pesos(pt.montoLista)} · descuento dado ${pesos(descuento)}` +
-          (pt.montoConCosto > 0 ? ` · margen sobre costo ${pesos(margen)} (${pct(margen, pt.montoConCosto)})` : "") +
+          (pt.montoConCosto > 0 ? ` · margen sin IVA sobre costo ${pesos(margen)} (${pct(margen, pt.montoConCosto)})` : "") +
           (pt.sinCosto > 0 ? ` · ${pt.sinCosto} producto(s) sin costo cargado (el margen se calcula con los demás)` : "")
         : "") +
       ".",

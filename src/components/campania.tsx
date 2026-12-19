@@ -94,7 +94,7 @@ export function TarjetaCampania({ r, montos }: { r: ResumenCampania; montos: boo
           {r.promoTotales.montoConCosto > 0 && (
             <>
               {" "}
-              Margen sobre costo: <strong>{pesos(margen)}</strong> ({Math.round((margen / r.promoTotales.montoConCosto) * 100)}%)
+              Margen sin IVA sobre costo: <strong>{pesos(margen)}</strong> ({Math.round((margen / r.promoTotales.montoConCosto) * 100)}%)
               {r.promoTotales.sinCosto > 0 && <span className="text-soft"> · {r.promoTotales.sinCosto} producto(s) sin costo cargado</span>}.
             </>
           )}

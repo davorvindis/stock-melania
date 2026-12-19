@@ -151,7 +151,7 @@ export default async function EventoPage({ params }: { params: Promise<{ slug: s
               {r.promoTotales.montoConCosto > 0 && (
                 <>
                   {" "}
-                  · margen sobre costo {pesos(margen)} ({Math.round((margen / r.promoTotales.montoConCosto) * 100)}%)
+                  · margen sin IVA sobre costo {pesos(margen)} ({Math.round((margen / r.promoTotales.montoConCosto) * 100)}%)
                 </>
               )}
             </>

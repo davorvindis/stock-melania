@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sinIva } from "@/lib/iva";
 import { requireSection } from "@/lib/auth";
 import { COMPONENTES, getHistorialItem, margen, nombreMes, variacion } from "@/lib/compras";
 import { fmtMoney } from "@/lib/types";
@@ -50,10 +51,10 @@ function Grafico({ puntos }: { puntos: { label: string; costo: number; precio: n
       </svg>
       <div className="mt-1 flex gap-4 text-xs text-soft">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: PRECIO }} /> Precio de venta
+          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: PRECIO }} /> Precio de venta (sin IVA)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COSTO }} /> Costo
+          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COSTO }} /> Costo (sin IVA)
         </span>
       </div>
     </div>
@@ -113,7 +114,8 @@ export default async function HistorialItem({ searchParams }: { searchParams: Pr
               puntos={filas.map((f) => ({
                 label: corto(f.period),
                 costo: Number(f.total_cost),
-                precio: f.sale_price != null ? Number(f.sale_price) : null,
+                // neto contra neto: el costo está sin IVA, el precio de venta se carga con IVA
+                precio: f.sale_price != null ? sinIva(Number(f.sale_price)) : null,
               }))}
             />
           </Card>
@@ -129,9 +131,9 @@ export default async function HistorialItem({ searchParams }: { searchParams: Pr
                         {l}
                       </th>
                     ))}
-                    <th className={th}>Costo total</th>
+                    <th className={th}>Costo total (sin IVA)</th>
                     <th className={th}>Var.</th>
-                    <th className={th}>Precio</th>
+                    <th className={th}>Precio (con IVA)</th>
                     <th className={th}>Var.</th>
                     <th className={th}>Margen</th>
                     <th className={th}>Cotización / notas</th>

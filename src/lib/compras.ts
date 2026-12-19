@@ -1,4 +1,5 @@
 import "server-only";
+import { sinIva } from "./iva";
 import { db } from "./db";
 
 // ── Órdenes de compra ───────────────────────────────────────────────
@@ -142,8 +143,9 @@ export type FilaCosto = {
   etiqueta: number | null;
   envase_granel: number | null;
   envase_granel_etiqueta: number | null;
-  total_cost: number;
-  sale_price: number | null;
+  total_cost: number; // neto, sin IVA
+  sale_price: number | null; // con IVA
+  iva_pct: number; // IVA que factura el proveedor (para mostrar el costo con IVA)
   quote_note: string | null;
   notes: string | null;
   updated_by: string | null;
@@ -171,10 +173,18 @@ export async function getHistorialItem(item: string): Promise<FilaCosto[]> {
   return (data ?? []) as unknown as FilaCosto[];
 }
 
-// margen sobre el precio (ganancia / precio), en %
-export function margen(precio: number | null, costo: number): number | null {
-  if (!precio || precio <= 0) return null;
-  return ((precio - costo) / precio) * 100;
+// margen sobre el precio, en %: el precio viene con IVA y el costo es neto, así que se compara
+// neto contra neto (ganancia sin IVA / precio sin IVA)
+export function margen(precioConIva: number | null, costoNeto: number): number | null {
+  if (!precioConIva || precioConIva <= 0) return null;
+  const neto = sinIva(precioConIva);
+  return ((neto - costoNeto) / neto) * 100;
+}
+
+// ganancia en pesos por unidad, sin IVA
+export function ganancia(precioConIva: number | null, costoNeto: number): number | null {
+  if (precioConIva == null) return null;
+  return sinIva(precioConIva) - costoNeto;
 }
 
 export function variacion(actual: number | null, anterior: number | null | undefined): number | null {

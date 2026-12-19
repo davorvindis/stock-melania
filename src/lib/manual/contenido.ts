@@ -4,7 +4,7 @@ import { A, ADMIN, ENCARGADA, L, N, P, S, T, solo, type Capitulo } from "./tipos
 // el mismo cambio (ver CLAUDE.md). Cada parte lleva `ver` con la pestaña o el rol que hace
 // falta para verla; lo que no tiene `ver` lo ven todos.
 
-export const ACTUALIZADO = "18 de diciembre de 2026";
+export const ACTUALIZADO = "19 de diciembre de 2026";
 
 export const MANUAL: Capitulo[] = [
   {
@@ -563,6 +563,7 @@ export const MANUAL: Capitulo[] = [
       L([
         solo("**Órdenes de compra:** pedidos a proveedores y recepción de la mercadería.", { s: ["compras"] }),
         solo("**Costos** e **Historial de precios**.", { s: ["costos", "precios"] }),
+        solo("**Costos sin IVA:** como Marrudi SRL es Responsable Inscripto, el IVA de las compras es crédito fiscal y no es costo. Los costos se guardan **sin IVA** (debajo se ve lo que se paga con IVA) y el precio de venta **con IVA** (debajo, sin IVA). La **ganancia** y el **margen** se calculan sin IVA: precio sin IVA − costo. Al cargar o editar un ítem: elegí el **IVA que factura el proveedor** (21%, 10,5% o sin IVA si da Factura C o no lo discrimina) y marcá si los montos que tipeás son **sin IVA** o **con IVA incluido**; si son con IVA se pasan a neto solos al guardar. Los montos que ya están cargados se ven sin IVA: si los editás, elegí *sin IVA*. Hasta el 19/12/2026 todo se cargaba con IVA y ese día se pasó a neto (dividido 1,21). En **Eventos** el margen de lo vendido en promo también es sin IVA.", { s: ["costos"] }),
         solo("**Costos:** arriba de la tabla hay un buscador: escribí parte del nombre o del proveedor (por ejemplo \"lash botox\" o \"one pack\") y tocá **Buscar**. Al cambiar de mes se mantiene la búsqueda; **Ver todos** la borra.", { s: ["costos"] }),
         solo("**Costos, filtros:** debajo del buscador están **Todos**, **▲ Subieron** (ordenados de lo que más subió a lo que menos, comparando el costo contra el mes anterior), **▼ Bajaron** (de lo que más bajó a lo que menos), **Sin cambios**, **Nuevos este mes** (no estaban el mes anterior) y **Menor margen primero**. Cada uno dice cuántos hay. Las tarjetas **Subieron de costo** y **Bajaron de costo** de arriba también abren ese filtro. Se puede combinar con el buscador y se mantiene al cambiar de mes.", { s: ["costos"] }),
         solo("**Costos, última suba del precio:** debajo del precio de venta (cuando viene de la lista de precios) dice la **fecha de la última suba** y cuánto subió, y en rojo **cuánto subió el costo desde entonces**. Sirve para ver rápido si el costo viene subiendo y hace rato que no se actualiza el precio de lista, antes de que se coma el margen.", { s: ["costos"] }),
