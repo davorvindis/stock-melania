@@ -5,14 +5,32 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "./db";
 import { requireSection } from "./auth";
-import { mismaFechaEnMeses } from "./cheques";
+import { mismaFechaEnMeses, sumarDias } from "./cheques";
+import { can } from "./auth";
 
 const BASE = "/cheques";
 
 function volver(back: string, tipo: "ok" | "error", msg: string): never {
-  const destino = back.startsWith(BASE) ? back : BASE;
+  // se vuelve a Cheques o a la orden de compra desde donde se cargó
+  const destino = back.startsWith(BASE) || /^\/compras\/[0-9a-f-]{36}$/i.test(back) ? back : BASE;
   revalidatePath(BASE);
+  revalidatePath("/compras", "layout");
   redirect(`${destino}${destino.includes("?") ? "&" : "?"}${tipo}=${encodeURIComponent(msg)}`);
+}
+
+// % pagado de una orden de compra según sus cheques: pagados / no anulados. Si la orden ya no tiene
+// cheques vivos, el % queda como estaba (puede haberse pagado por otro medio).
+async function actualizarPagoOrden(ordenId: string | null | undefined) {
+  if (!ordenId) return;
+  const { data } = await db().from("cheques").select("amount, status").eq("purchase_order_id", ordenId).neq("status", "ANULADO");
+  const vivos = (data ?? []).filter((c) => c.status !== "PROPUESTO");
+  const base = vivos.reduce((s, c) => s + Number(c.amount), 0);
+  if (!(base > 0)) return;
+  const pagado = vivos.filter((c) => c.status === "PAGADO").reduce((s, c) => s + Number(c.amount), 0);
+  await db()
+    .from("purchase_orders")
+    .update({ paid_pct: Math.round((pagado / base) * 10000) / 100, updated_at: new Date().toISOString() })
+    .eq("id", ordenId);
 }
 
 // importe en formato argentino: "14.487.330,50" o "14487330.5"
@@ -105,6 +123,7 @@ export async function editarCheque(formData: FormData) {
     .update({ ...datos, paid_at, updated_by: user.alias, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) volver(back, "error", error.message);
+  await actualizarPagoOrden(antes.data.purchase_order_id as string | null);
   await db().from("audit_logs").insert({
     actor: user.alias, action: "cheque:update", entity: "cheques", entity_id: id,
     detail: {
@@ -125,7 +144,7 @@ export async function cambiarEstadoCheque(formData: FormData) {
   if (!["PENDIENTE", "PAGADO", "ANULADO"].includes(estado)) volver(back, "error", "Estado inválido");
   const motivo = String(formData.get("motivo") ?? "").trim();
   if (estado === "ANULADO" && motivo.length < 3) volver(back, "error", "Contá por qué se anula el cheque");
-  const antes = await db().from("cheques").select("status, notes").eq("id", id).maybeSingle();
+  const antes = await db().from("cheques").select("status, notes, purchase_order_id").eq("id", id).maybeSingle();
   if (!antes.data) volver(back, "error", "Cheque inexistente");
   const notes =
     estado === "ANULADO" ? [antes.data.notes, `Anulado: ${motivo}`].filter(Boolean).join(" · ") : antes.data.notes;
@@ -140,10 +159,68 @@ export async function cambiarEstadoCheque(formData: FormData) {
     })
     .eq("id", id);
   if (error) volver(back, "error", error.message);
+  await actualizarPagoOrden(antes.data.purchase_order_id as string | null);
   await db().from("audit_logs").insert({
     actor: user.alias, action: "cheque:status", entity: "cheques", entity_id: id,
     detail: { antes: antes.data.status, despues: estado, motivo: motivo || null },
   });
   const msg = { PAGADO: "Marcado como pagado.", ANULADO: "Cheque anulado (no cuenta en los totales).", PENDIENTE: "Volvió a pendiente." }[estado];
   volver(back, "ok", msg ?? "Listo.");
+}
+
+// cheques que pagan una orden de compra (desde la orden): uno por renglón con días desde una fecha
+export async function crearChequesOrden(formData: FormData) {
+  const user = await requireSection("cheques");
+  const ordenId = String(formData.get("orden") ?? "");
+  if (!z.string().uuid().safeParse(ordenId).success) volver(BASE, "error", "Orden inválida");
+  const back = `/compras/${ordenId}`;
+  if (!can(user, "compras")) volver(back, "error", "No tenés acceso a órdenes de compra");
+  const { data: orden } = await db()
+    .from("purchase_orders")
+    .select("id, supplier_id, order_date, supplier:suppliers(name), lines:purchase_order_lines(description, position)")
+    .eq("id", ordenId)
+    .maybeSingle();
+  if (!orden) volver(BASE, "error", "Orden inexistente");
+  const desde = String(formData.get("desde") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde)) volver(back, "error", "Falta la fecha desde la que se cuentan los días");
+  const estado = String(formData.get("estado") ?? "PENDIENTE");
+  if (!["PENDIENTE", "PROPUESTO", "PAGADO"].includes(estado)) volver(back, "error", "Estado inválido");
+  const banco = String(formData.get("banco") ?? "").trim() || null;
+  const renglones: { dias: number; importe: number; numero: string | null }[] = [];
+  for (let i = 0; i < 6; i++) {
+    const diasTxt = String(formData.get(`dias_${i}`) ?? "").trim();
+    const impTxt = String(formData.get(`importe_${i}`) ?? "").trim();
+    if (!impTxt) continue; // sin importe no hay cheque (los días pueden venir precargados)
+    const dias = Number(diasTxt);
+    const importe = leerImporte(impTxt);
+    if (!(Number.isInteger(dias) && dias >= 0 && dias <= 365)) volver(back, "error", `Cheque ${i + 1}: los días van de 0 a 365`);
+    if (!(importe > 0)) volver(back, "error", `Cheque ${i + 1}: falta el importe`);
+    renglones.push({ dias, importe, numero: String(formData.get(`numero_${i}`) ?? "").trim() || null });
+  }
+  if (!renglones.length) volver(back, "error", "Cargá al menos un cheque (días e importe)");
+  const lineas = ((orden.lines ?? []) as { description: string; position: number }[]).sort((a, b) => a.position - b.position);
+  const base = String(formData.get("concepto") ?? "").trim() || `OC ${lineas[0]?.description ?? (orden.supplier as unknown as { name: string } | null)?.name ?? ""}`;
+  const n = renglones.length;
+  const filas = renglones.map((r, i) => ({
+    due_date: sumarDias(desde, r.dias),
+    supplier_id: orden.supplier_id,
+    payee: null,
+    concept: n > 1 ? `${base} (${i + 1}/${n} · ${r.dias} días)` : base,
+    amount: r.importe,
+    status: estado,
+    bank: banco,
+    number: r.numero,
+    notes: null,
+    paid_at: estado === "PAGADO" ? new Date().toISOString() : null,
+    purchase_order_id: ordenId,
+    created_by: user.alias,
+  }));
+  const { data, error } = await db().from("cheques").insert(filas).select("id");
+  if (error) volver(back, "error", error.message);
+  await actualizarPagoOrden(ordenId);
+  await db().from("audit_logs").insert({
+    actor: user.alias, action: "cheque:create", entity: "cheques", entity_id: data?.[0]?.id ?? null,
+    detail: { orden: ordenId, cantidad: n, desde, dias: renglones.map((r) => r.dias), importes: renglones.map((r) => r.importe), estado },
+  });
+  volver(back, "ok", `${n} cheque(s) cargados y vinculados a la orden. Están también en Cheques.`);
 }

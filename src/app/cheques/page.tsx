@@ -198,6 +198,9 @@ export default async function Cheques({
                   <div>
                     <div className="text-sm font-semibold">{fmtDate(c.due_date)} · {fmtMoney(c.amount)}</div>
                     <div className="text-sm">{beneficiario(c)} — {c.concept}</div>
+                    {c.purchase_order_id && (
+                      <Link href={`/compras/${c.purchase_order_id}`} className="text-xs font-medium text-rose-deep hover:underline">Ver orden de compra →</Link>
+                    )}
                     <div className="text-xs text-soft">{[c.bank, c.number && `N.º ${c.number}`, c.notes].filter(Boolean).join(" · ")}</div>
                   </div>
                   <Badge e={c.status} />
@@ -227,6 +230,9 @@ export default async function Cheques({
                     <td className={td}>
                       {c.concept}
                       {c.notes && <div className="text-xs text-soft">{c.notes}</div>}
+                      {c.purchase_order_id && (
+                        <Link href={`/compras/${c.purchase_order_id}`} className="block text-xs font-medium text-rose-deep hover:underline">Ver orden de compra →</Link>
+                      )}
                     </td>
                     <td className={`${td} whitespace-nowrap text-right font-medium`}>{fmtMoney(c.amount)}</td>
                     <td className={td}><Badge e={c.status} /></td>

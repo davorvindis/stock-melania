@@ -9,6 +9,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { OrdenForm } from "@/components/orden-form";
 import { ArchivoComprobante } from "@/components/archivo-comprobante";
 import { adjuntarComprobante, editarDatosIngreso } from "@/lib/actions";
+import { ESTADO_CHEQUE_LABEL, getChequesDeOrden, type Cheque } from "@/lib/cheques";
+import { cambiarEstadoCheque, crearChequesOrden } from "@/lib/cheques-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -35,11 +37,14 @@ export default async function DetalleOrden({
   }
   // el código del lote se corrige en su ficha (Joel, Mel, Yura)
   const puedeLote = user.role === "ADMIN" || user.role === "MANAGER";
-  const [ingresos, proveedores, productos, ubicaciones] = await Promise.all([
+  // forma de pago con cheques: la ven y cargan quienes tienen la pestaña Cheques (Joel y Mel)
+  const veCheques = can(user, "cheques");
+  const [ingresos, proveedores, productos, ubicaciones, cheques] = await Promise.all([
     getIngresosDeOrden(id),
     getSuppliers(),
     getProducts(),
     getLocations(),
+    veCheques ? getChequesDeOrden(id) : Promise.resolve([] as Cheque[]),
   ]);
   // lugares sugeridos para los envíos: ubicaciones propias + proveedores
   const lugares = [...new Set([...ubicaciones.map((u) => u.name), ...proveedores.filter((p) => p.active).map((p) => p.name)])];
@@ -133,6 +138,8 @@ export default async function DetalleOrden({
         </div>
         {orden.notes && <p className="mt-3 text-sm text-soft">Notas: {orden.notes}</p>}
       </Card>
+
+      {veCheques && <PagoConCheques ordenId={orden.id} fechaOrden={orden.order_date} total={total} cheques={cheques} hoy={hoy} />}
 
       <Card className="mb-4">
         <h2 className="mb-1 font-semibold">Seguimiento de envíos</h2>
@@ -378,5 +385,146 @@ export default async function DetalleOrden({
         </Card>
       )}
     </div>
+  );
+}
+
+const claseEstado: Record<string, string> = {
+  PENDIENTE: "bg-amber-100 text-amber-800",
+  PROPUESTO: "bg-sky-100 text-sky-800",
+  PAGADO: "bg-emerald-100 text-emerald-800",
+  ANULADO: "bg-gray-100 text-gray-500 line-through",
+};
+
+// forma de pago: cheques vinculados a la orden. El % pagado de la orden se actualiza solo
+// cuando un cheque se marca como pagado (acá o en Cheques).
+function PagoConCheques({
+  ordenId,
+  fechaOrden,
+  total,
+  cheques,
+  hoy,
+}: {
+  ordenId: string;
+  fechaOrden: string;
+  total: number;
+  cheques: Cheque[];
+  hoy: string;
+}) {
+  const vivos = cheques.filter((c) => c.status !== "ANULADO" && c.status !== "PROPUESTO");
+  const enCheques = vivos.reduce((s, c) => s + c.amount, 0);
+  const pagado = vivos.filter((c) => c.status === "PAGADO").reduce((s, c) => s + c.amount, 0);
+  const back = `/compras/${ordenId}`;
+  const sugeridos = cheques.length ? ["", "", ""] : ["15", "30", "45"];
+  return (
+    <Card className="mb-4">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Forma de pago: cheques</h2>
+        <Link href="/cheques" className="text-sm text-rose-deep hover:underline">
+          Ver en Cheques →
+        </Link>
+      </div>
+      {cheques.length > 0 ? (
+        <>
+          <p className="mb-2 text-sm">
+            Pagado <b>{fmtMoney(pagado)}</b> de <b>{fmtMoney(enCheques)}</b> en cheques
+            {enCheques > 0 && <> ({fmtQty(Math.round((pagado / enCheques) * 1000) / 10)}%)</>}
+            {total > 0 && Math.abs(total - enCheques) >= 1 && (
+              <span className="text-soft"> · total de los ítems de la orden: {fmtMoney(total)}</span>
+            )}
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className={th}>Vencimiento</th>
+                  <th className={th}>Concepto</th>
+                  <th className={`${th} text-right`}>Importe</th>
+                  <th className={th}>Estado</th>
+                  <th className={th}>Banco / N.º</th>
+                  <th className={th}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {cheques.map((c) => (
+                  <tr key={c.id} className={`border-b border-blush-100 ${c.status === "PENDIENTE" && c.due_date < hoy ? "bg-red-50" : ""}`}>
+                    <td className={`${td} whitespace-nowrap font-medium`}>{fmtDate(c.due_date)}</td>
+                    <td className={td}>{c.concept}</td>
+                    <td className={`${td} whitespace-nowrap text-right font-medium`}>{fmtMoney(c.amount)}</td>
+                    <td className={td}>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${claseEstado[c.status]}`}>{ESTADO_CHEQUE_LABEL[c.status]}</span>
+                    </td>
+                    <td className={`${td} text-soft`}>{[c.bank, c.number && `N.º ${c.number}`].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className={td}>
+                      {c.status === "PENDIENTE" && (
+                        <form action={cambiarEstadoCheque}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <input type="hidden" name="estado" value="PAGADO" />
+                          <input type="hidden" name="back" value={back} />
+                          <SubmitButton className="rounded-md border border-emerald-300 px-2 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50">
+                            Se debitó
+                          </SubmitButton>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-soft">
+            Cuando un cheque se debita, tocá <b>Se debitó</b> (acá o en Cheques → Pagado) y el % pagado de la orden se actualiza solo. Para
+            corregir o anular un cheque, hacelo desde Cheques.
+          </p>
+        </>
+      ) : (
+        <p className="mb-2 text-sm text-soft">Todavía no hay cheques cargados para esta orden.</p>
+      )}
+
+      <details className="mt-3" open={cheques.length === 0}>
+        <summary className="cursor-pointer text-sm font-medium text-rose-deep">+ Cargar cheques de esta orden</summary>
+        <form action={crearChequesOrden} className="mt-3 space-y-3 rounded-lg bg-blush-50 p-3">
+          <input type="hidden" name="orden" value={ordenId} />
+          <div className="grid gap-2 sm:grid-cols-3">
+            <div>
+              <label className={label}>Los días se cuentan desde</label>
+              <input type="date" name="desde" required defaultValue={fechaOrden} className={input} />
+            </div>
+            <div>
+              <label className={label}>Banco (opcional)</label>
+              <input type="text" name="banco" className={input} />
+            </div>
+            <div>
+              <label className={label}>Estado</label>
+              <select name="estado" defaultValue="PENDIENTE" className={input}>
+                <option value="PENDIENTE">Pendiente (emitido, falta debitar)</option>
+                <option value="PROPUESTO">Propuesto (todavía no se emitió)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className={label}>Concepto (opcional)</label>
+            <input type="text" name="concepto" placeholder="Si lo dejás vacío: OC + el primer ítem de la orden" className={input} />
+          </div>
+          <div className="space-y-2">
+            <div className="grid grid-cols-[5rem_1fr_1fr] gap-2 text-xs font-medium text-soft">
+              <span>Días</span>
+              <span>Importe ($)</span>
+              <span>N.º de cheque (opcional)</span>
+            </div>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="grid grid-cols-[5rem_1fr_1fr] gap-2">
+                <input type="number" name={`dias_${i}`} min="0" max="365" defaultValue={sugeridos[i] ?? ""} aria-label={`Días del cheque ${i + 1}`} className={input} />
+                <input type="text" name={`importe_${i}`} inputMode="decimal" placeholder="ej. 5.000.000" aria-label={`Importe del cheque ${i + 1}`} className={input} />
+                <input type="text" name={`numero_${i}`} aria-label={`Número del cheque ${i + 1}`} className={input} />
+              </div>
+            ))}
+            <p className="text-xs text-soft">Completá un renglón por cheque: los que no tienen importe no se cargan. Ej.: 15, 30 y 45 días desde la fecha de arriba.</p>
+          </div>
+          <SubmitButton className="rounded-lg bg-rose-deep px-4 py-2 text-sm font-semibold text-white hover:bg-rose-deeper">
+            Cargar cheques
+          </SubmitButton>
+        </form>
+      </details>
+    </Card>
   );
 }

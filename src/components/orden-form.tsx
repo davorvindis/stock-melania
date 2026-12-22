@@ -62,7 +62,7 @@ export function OrdenForm({
           </select>
         </div>
         <div>
-          <label className={label}>Pagado (%)</label>
+          <label className={label}>Pagado (%) — si se paga con cheques, se calcula solo</label>
           <input
             type="number"
             name="pagado"

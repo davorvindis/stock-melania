@@ -97,7 +97,7 @@ export async function guardarOrden(formData: FormData) {
   }
   if (lineas.length === 0) volverConError(back, "Agregá al menos un ítem a la orden");
 
-  const cabecera = {
+  const cabecera: Record<string, unknown> = {
     supplier_id: d.proveedor,
     order_date: d.fecha,
     expected_date: d.fecha_estimada,
@@ -106,6 +106,11 @@ export async function guardarOrden(formData: FormData) {
     notes: d.notas || null,
     updated_at: new Date().toISOString(),
   };
+  // si se paga con cheques vinculados, el % pagado lo calculan los cheques: no se pisa a mano
+  if (id && uuid.safeParse(id).success) {
+    const { count } = await db().from("cheques").select("id", { count: "exact", head: true }).eq("purchase_order_id", id).neq("status", "ANULADO");
+    if ((count ?? 0) > 0) delete cabecera.paid_pct;
+  }
 
   let ordenId = id;
   if (id) {

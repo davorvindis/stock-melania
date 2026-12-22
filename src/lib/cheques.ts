@@ -27,7 +27,26 @@ export type Cheque = {
   updated_by: string | null;
   updated_at: string | null;
   supplier: { id: string; name: string } | null;
+  purchase_order_id: string | null; // orden de compra que paga (si se cargó desde la orden)
 };
+
+// cheques de una orden de compra (forma de pago de la orden)
+export async function getChequesDeOrden(ordenId: string): Promise<Cheque[]> {
+  const { data, error } = await db()
+    .from("cheques")
+    .select("*, supplier:suppliers(id, name)")
+    .eq("purchase_order_id", ordenId)
+    .order("due_date");
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Cheque[]).map((c) => ({ ...c, amount: Number(c.amount) }));
+}
+
+// suma de días a una fecha YYYY-MM-DD (sin zona horaria)
+export function sumarDias(fecha: string, dias: number): string {
+  const d = new Date(`${fecha}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
 
 export function beneficiario(c: Pick<Cheque, "supplier" | "payee">): string {
   return c.supplier?.name ?? c.payee ?? "—";
