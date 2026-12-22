@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "./db";
 import { requireSection } from "./auth";
-import { mismaFechaEnMeses, sumarDias } from "./cheques";
+import { mismaFechaEnMeses } from "./cheques";
 import { can } from "./auth";
 
 const BASE = "/cheques";
@@ -181,31 +181,30 @@ export async function crearChequesOrden(formData: FormData) {
     .eq("id", ordenId)
     .maybeSingle();
   if (!orden) volver(BASE, "error", "Orden inexistente");
-  const desde = String(formData.get("desde") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(desde)) volver(back, "error", "Falta la fecha desde la que se cuentan los días");
   const estado = String(formData.get("estado") ?? "PENDIENTE");
   if (!["PENDIENTE", "PROPUESTO", "PAGADO"].includes(estado)) volver(back, "error", "Estado inválido");
   const banco = String(formData.get("banco") ?? "").trim() || null;
-  const renglones: { dias: number; importe: number; numero: string | null }[] = [];
+  const renglones: { fecha: string; importe: number; numero: string | null }[] = [];
   for (let i = 0; i < 6; i++) {
-    const diasTxt = String(formData.get(`dias_${i}`) ?? "").trim();
+    const fecha = String(formData.get(`fecha_${i}`) ?? "").trim();
     const impTxt = String(formData.get(`importe_${i}`) ?? "").trim();
-    if (!impTxt) continue; // sin importe no hay cheque (los días pueden venir precargados)
-    const dias = Number(diasTxt);
+    const numero = String(formData.get(`numero_${i}`) ?? "").trim() || null;
+    if (!fecha && !impTxt && !numero) continue; // renglón vacío
     const importe = leerImporte(impTxt);
-    if (!(Number.isInteger(dias) && dias >= 0 && dias <= 365)) volver(back, "error", `Cheque ${i + 1}: los días van de 0 a 365`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) volver(back, "error", `Cheque ${i + 1}: falta la fecha del cheque`);
     if (!(importe > 0)) volver(back, "error", `Cheque ${i + 1}: falta el importe`);
-    renglones.push({ dias, importe, numero: String(formData.get(`numero_${i}`) ?? "").trim() || null });
+    renglones.push({ fecha, importe, numero });
   }
-  if (!renglones.length) volver(back, "error", "Cargá al menos un cheque (días e importe)");
+  if (!renglones.length) volver(back, "error", "Cargá al menos un cheque (fecha e importe)");
+  renglones.sort((a, b) => a.fecha.localeCompare(b.fecha));
   const lineas = ((orden.lines ?? []) as { description: string; position: number }[]).sort((a, b) => a.position - b.position);
   const base = String(formData.get("concepto") ?? "").trim() || `OC ${lineas[0]?.description ?? (orden.supplier as unknown as { name: string } | null)?.name ?? ""}`;
   const n = renglones.length;
   const filas = renglones.map((r, i) => ({
-    due_date: sumarDias(desde, r.dias),
+    due_date: r.fecha,
     supplier_id: orden.supplier_id,
     payee: null,
-    concept: n > 1 ? `${base} (${i + 1}/${n} · ${r.dias} días)` : base,
+    concept: n > 1 ? `${base} (${i + 1}/${n})` : base,
     amount: r.importe,
     status: estado,
     bank: banco,
@@ -220,7 +219,7 @@ export async function crearChequesOrden(formData: FormData) {
   await actualizarPagoOrden(ordenId);
   await db().from("audit_logs").insert({
     actor: user.alias, action: "cheque:create", entity: "cheques", entity_id: data?.[0]?.id ?? null,
-    detail: { orden: ordenId, cantidad: n, desde, dias: renglones.map((r) => r.dias), importes: renglones.map((r) => r.importe), estado },
+    detail: { orden: ordenId, cantidad: n, fechas: renglones.map((r) => r.fecha), importes: renglones.map((r) => r.importe), estado },
   });
   volver(back, "ok", `${n} cheque(s) cargados y vinculados a la orden. Están también en Cheques.`);
 }

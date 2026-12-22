@@ -139,7 +139,7 @@ export default async function DetalleOrden({
         {orden.notes && <p className="mt-3 text-sm text-soft">Notas: {orden.notes}</p>}
       </Card>
 
-      {veCheques && <PagoConCheques ordenId={orden.id} fechaOrden={orden.order_date} total={total} cheques={cheques} hoy={hoy} />}
+      {veCheques && <PagoConCheques ordenId={orden.id} total={total} cheques={cheques} hoy={hoy} />}
 
       <Card className="mb-4">
         <h2 className="mb-1 font-semibold">Seguimiento de envíos</h2>
@@ -399,13 +399,11 @@ const claseEstado: Record<string, string> = {
 // cuando un cheque se marca como pagado (acá o en Cheques).
 function PagoConCheques({
   ordenId,
-  fechaOrden,
   total,
   cheques,
   hoy,
 }: {
   ordenId: string;
-  fechaOrden: string;
   total: number;
   cheques: Cheque[];
   hoy: string;
@@ -414,7 +412,6 @@ function PagoConCheques({
   const enCheques = vivos.reduce((s, c) => s + c.amount, 0);
   const pagado = vivos.filter((c) => c.status === "PAGADO").reduce((s, c) => s + c.amount, 0);
   const back = `/compras/${ordenId}`;
-  const sugeridos = cheques.length ? ["", "", ""] : ["15", "30", "45"];
   return (
     <Card className="mb-4">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
@@ -484,11 +481,7 @@ function PagoConCheques({
         <summary className="cursor-pointer text-sm font-medium text-rose-deep">+ Cargar cheques de esta orden</summary>
         <form action={crearChequesOrden} className="mt-3 space-y-3 rounded-lg bg-blush-50 p-3">
           <input type="hidden" name="orden" value={ordenId} />
-          <div className="grid gap-2 sm:grid-cols-3">
-            <div>
-              <label className={label}>Los días se cuentan desde</label>
-              <input type="date" name="desde" required defaultValue={fechaOrden} className={input} />
-            </div>
+          <div className="grid gap-2 sm:grid-cols-2">
             <div>
               <label className={label}>Banco (opcional)</label>
               <input type="text" name="banco" className={input} />
@@ -506,19 +499,19 @@ function PagoConCheques({
             <input type="text" name="concepto" placeholder="Si lo dejás vacío: OC + el primer ítem de la orden" className={input} />
           </div>
           <div className="space-y-2">
-            <div className="grid grid-cols-[5rem_1fr_1fr] gap-2 text-xs font-medium text-soft">
-              <span>Días</span>
+            <div className="grid grid-cols-[10.5rem_1fr_1fr] gap-2 text-xs font-medium text-soft">
+              <span>Fecha del cheque</span>
               <span>Importe ($)</span>
               <span>N.º de cheque (opcional)</span>
             </div>
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="grid grid-cols-[5rem_1fr_1fr] gap-2">
-                <input type="number" name={`dias_${i}`} min="0" max="365" defaultValue={sugeridos[i] ?? ""} aria-label={`Días del cheque ${i + 1}`} className={input} />
+              <div key={i} className="grid grid-cols-[10.5rem_1fr_1fr] gap-2">
+                <input type="date" name={`fecha_${i}`} aria-label={`Fecha del cheque ${i + 1}`} className={input} />
                 <input type="text" name={`importe_${i}`} inputMode="decimal" placeholder="ej. 5.000.000" aria-label={`Importe del cheque ${i + 1}`} className={input} />
                 <input type="text" name={`numero_${i}`} aria-label={`Número del cheque ${i + 1}`} className={input} />
               </div>
             ))}
-            <p className="text-xs text-soft">Completá un renglón por cheque: los que no tienen importe no se cargan. Ej.: 15, 30 y 45 días desde la fecha de arriba.</p>
+            <p className="text-xs text-soft">Completá un renglón por cheque con la fecha que dice el cheque, el importe y el número. Los renglones vacíos no se cargan.</p>
           </div>
           <SubmitButton className="rounded-lg bg-rose-deep px-4 py-2 text-sm font-semibold text-white hover:bg-rose-deeper">
             Cargar cheques
