@@ -5,7 +5,8 @@ import { useState } from "react";
 // Descarga un PDF generado por una ruta /api/... En el celular abre el menú de compartir
 // (Guardar en Archivos, WhatsApp, Mail...), porque en el iPhone el link directo deja
 // el PDF abierto sin forma de guardarlo. En la compu lo descarga como siempre.
-export function BotonPdf({ href, nombre, children, className }: { href: string; nombre: string; children: React.ReactNode; className?: string }) {
+// Con datos, los manda por POST (opciones o textos que no tienen que ir en la dirección).
+export function BotonPdf({ href, nombre, datos, children, className }: { href: string; nombre: string; datos?: Record<string, unknown>; children: React.ReactNode; className?: string }) {
   const [estado, setEstado] = useState<"listo" | "generando" | "error">("listo");
   // si el iPhone no deja abrir el menú de compartir después de esperar el PDF, queda listo para otro toque
   const [pendiente, setPendiente] = useState<File | null>(null);
@@ -24,7 +25,10 @@ export function BotonPdf({ href, nombre, children, className }: { href: string; 
   async function descargar() {
     setEstado("generando");
     try {
-      const r = await fetch(href, { cache: "no-store" });
+      const r = await fetch(href, {
+        cache: "no-store",
+        ...(datos && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) }),
+      });
       if (!r.ok) throw new Error(await r.text());
       const blob = await r.blob();
       const archivo = new File([blob], nombre, { type: "application/pdf" });

@@ -7,6 +7,8 @@ import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { OrdenForm } from "@/components/orden-form";
+import { OrdenPdf } from "@/components/orden-pdf";
+import { nombreArchivoOrden } from "@/lib/orden-compra-pdf";
 import { ArchivoComprobante } from "@/components/archivo-comprobante";
 import { adjuntarComprobante, editarDatosIngreso } from "@/lib/actions";
 import { ESTADO_CHEQUE_LABEL, getChequesDeOrden, type Cheque } from "@/lib/cheques";
@@ -138,6 +140,22 @@ export default async function DetalleOrden({
         </div>
         {orden.notes && <p className="mt-3 text-sm text-soft">Notas: {orden.notes}</p>}
       </Card>
+
+      {orden.status !== "CANCELADA" && (
+        <Card className="mb-4">
+          <h2 className="mb-1 font-semibold">PDF para el proveedor</h2>
+          <p className="mb-3 text-sm text-soft">
+            Para adjuntar en el email: proveedor, fecha, entrega estimada y los ítems con sus cantidades. No salen lo recibido, los pagos, los fletes ni
+            las notas de la orden.
+          </p>
+          <OrdenPdf
+            id={orden.id}
+            nombre={nombreArchivoOrden(orden)}
+            notas={orden.notes}
+            sinPrecio={orden.lines.filter((l) => l.unit_cost == null).length}
+          />
+        </Card>
+      )}
 
       {veCheques && <PagoConCheques ordenId={orden.id} total={total} cheques={cheques} hoy={hoy} />}
 
