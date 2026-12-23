@@ -219,8 +219,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {resumenCampania && <TarjetaCampania r={resumenCampania} montos={veMontosCampania(user)} />}
 
       {(() => {
-        // preventas pendientes de productos que ya tienen stock disponible
-        const conStock = new Set(balances.filter((b) => isAvailable(b) && Number(b.quantity) > 0).map((b) => b.product.id));
+        // preventas pendientes de productos que ya tienen stock disponible (sin contar los laboratorios)
+        const conStock = new Set(balances.filter((b) => isAvailable(b) && !b.location.supplier_id && Number(b.quantity) > 0).map((b) => b.product.id));
         const listas = preventaPend.filter((l) => conStock.has(l.product_id));
         const clientes = new Set(listas.map((l) => l.preorder.id)).size;
         return listas.length > 0 ? (

@@ -4,7 +4,7 @@ import { A, ADMIN, ENCARGADA, L, N, P, S, T, solo, type Capitulo } from "./tipos
 // el mismo cambio (ver CLAUDE.md). Cada parte lleva `ver` con la pestaña o el rol que hace
 // falta para verla; lo que no tiene `ver` lo ven todos.
 
-export const ACTUALIZADO = "19 de diciembre de 2026";
+export const ACTUALIZADO = "23 de diciembre de 2026";
 
 export const MANUAL: Capitulo[] = [
   {
@@ -416,6 +416,8 @@ export const MANUAL: Capitulo[] = [
         "**Tope de Monodosis 1 y 2:** arriba de todo dice cuántos pares están vendidos o reservados en total (preventas, web, Store y mayoristas) y cuántos **quedan para prevender** hasta 110.000 (la tanda es de 120.000 y 10.000 quedan para nuestro stock). Al llegar a 110.000 aparece un cartel rojo **no realices más preventas**: desde ahí no se cargan más preventas de Monodosis 1 y 2. El cartel avisa, no bloquea: si hay un caso especial, consultalo con Joel antes de cargarlo.",
         { s: ["preventa"] },
       ),
+      P("**Avance de cada preventa:** en la lista, sin abrirla, cada producto muestra cuánto pidió la clienta y una barra: en **verde** lo **entregado** y en **rojo** lo que **falta**, con cantidad y porcentaje. Se actualiza sola con cada entrega. Arriba de la lista podés **filtrar** (pendientes y parciales, **sin entregar nada**, **entrega parcial**, **entregado completo**, canceladas o todas) y **ordenar** por fecha, de **menos a más entregado**, de más a menos o por cantidad pendiente: elegí y tocá **Filtrar**. Si no elegís nada, viene por fecha del pedido, la más nueva primero."),
+      P("**Stock disponible hoy** y el origen para entregar cuentan solo lo que está en Depósito y Store: lo que está en un laboratorio (por ejemplo, en One Pack pegando el sticker) no se puede entregar todavía."),
       N([
         "**+ Nueva preventa:** cliente, N° de pedido, canal, fecha y productos (elegí cada producto de la lista que se despliega al escribir). No mueve stock: queda anotada. Si falta algo (por ejemplo pusiste monto abonado sin medio de pago), aparece un aviso en rojo **arriba del botón Guardar** y lo cargado no se borra: corregilo y volvé a guardar. Se guardó cuando arriba de todo sale en verde **Preventa de … cargada**.",
         "Cuando entra la mercadería y se carga el Nuevo ingreso, aparece **Preventas para repartir**, primero las más viejas. Revisá y tocá **Confirmar y registrar las ventas**.",

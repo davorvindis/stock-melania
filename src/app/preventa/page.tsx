@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { can, requireUser, vePreventa } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getBalances, getProducts, isAvailable } from "@/lib/queries";
-import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, getReservasPreventa, numeroComprobante, pendiente, resumenPago } from "@/lib/preventa";
+import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, getReservasPreventa, numeroComprobante, pendiente, resumenPago, type LineaPreventa, type Preventa } from "@/lib/preventa";
 import { anularPagoPreventa, cancelarPreventa, crearPreventa, editarPreventa, entregarPreventas, fijarReservaPreventa, registrarPagoPreventa } from "@/lib/preventa-actions";
 import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
@@ -37,7 +37,59 @@ function SelectMedio({ requerido }: { requerido?: boolean }) {
   );
 }
 
-type SP = { ok?: string; error?: string; estado?: string; q?: string; form?: string };
+type SP = { ok?: string; error?: string; estado?: string; q?: string; form?: string; orden?: string };
+
+const ORDENES = {
+  nuevas: "Fecha: más nuevas primero",
+  viejas: "Fecha: más viejas primero",
+  menos: "De menos a más entregado",
+  mas: "De más a menos entregado",
+  falta: "Más cantidad pendiente primero",
+} as const;
+
+// % entregado sin redondear a 0 o 100 cuando todavía no es exacto (ej. 995 de 1.000 es 99%, no 100%)
+function pctEntregado(pedido: number, entregado: number) {
+  if (pedido <= 0 || entregado <= 0) return 0;
+  if (entregado >= pedido) return 100;
+  return Math.min(99, Math.max(1, Math.round((entregado / pedido) * 100)));
+}
+
+// avance de un producto de la preventa: lo entregado en verde y lo que falta en rojo (mismos colores que la tortita)
+function AvanceLinea({ l }: { l: LineaPreventa }) {
+  const pedido = Number(l.quantity);
+  const entregado = Number(l.delivered);
+  const falta = pendiente(l);
+  const pct = pctEntregado(pedido, entregado);
+  return (
+    <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.6fr)] sm:items-center">
+      <span className="truncate text-sm">
+        <b>{fmtQty(pedido)}</b> × {l.product.name}
+      </span>
+      <span
+        role="img"
+        aria-label={`${pct}% entregado`}
+        className={`block h-2.5 w-full overflow-hidden rounded-full ${falta > 0 ? "bg-red-500" : "bg-emerald-300"}`}
+      >
+        <span className="block h-full bg-emerald-300" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="text-xs">
+        {falta <= 0 ? (
+          <span className="font-medium text-emerald-700">Entregado completo</span>
+        ) : (
+          <>
+            <span className="text-emerald-700">
+              Entregado <b>{fmtQty(entregado)}</b> ({pct}%)
+            </span>
+            {" · "}
+            <span className="text-red-700">
+              Falta <b>{fmtQty(falta)}</b> ({100 - pct}%)
+            </span>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export default async function PreventaPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -56,8 +108,8 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 
   const abiertas = preventas.filter((p) => p.status === "PENDIENTE" || p.status === "PARCIAL");
-  // stock disponible por producto (para "entregar desde stock")
-  const disponibles = balances.filter(isAvailable);
+  // stock disponible por producto (para "entregar desde stock"): lo que está en un laboratorio no se puede entregar
+  const disponibles = balances.filter((b) => isAvailable(b) && !b.location.supplier_id);
   const stockDe = (pid: string) => disponibles.filter((b) => b.product.id === pid);
   const totalStock = (pid: string) => stockDe(pid).reduce((s, b) => s + Number(b.quantity), 0);
 
@@ -86,6 +138,17 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
         p.lines.some((l) => l.product.name.toLowerCase().includes(t) || l.product.sku.toLowerCase().includes(t))
     );
   }
+  const orden = sp.orden && sp.orden in ORDENES ? (sp.orden as keyof typeof ORDENES) : "nuevas";
+  const faltaDe = (p: Preventa) => p.lines.reduce((s, l) => s + Math.max(0, pendiente(l)), 0);
+  const avanceDe = (p: Preventa) => {
+    const pedido = p.lines.reduce((s, l) => s + Number(l.quantity), 0);
+    return pedido > 0 ? 1 - faltaDe(p) / pedido : 1;
+  };
+  // getPreventas ya viene de la más nueva a la más vieja; a igual avance, primero la más vieja
+  if (orden !== "nuevas") lista = [...lista].reverse();
+  if (orden === "menos") lista.sort((a, b) => avanceDe(a) - avanceDe(b));
+  if (orden === "mas") lista.sort((a, b) => avanceDe(b) - avanceDe(a));
+  if (orden === "falta") lista.sort((a, b) => faltaDe(b) - faltaDe(a));
   const opciones = productos
     .filter((p) => p.active && p.type !== "KIT")
     .map((p) => ({ value: p.id, label: `${p.name} · ${p.sku}` }));
@@ -241,9 +304,18 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
         <input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar cliente, pedido o producto…" className={`${input} w-auto flex-1`} />
         <select name="estado" defaultValue={estado} aria-label="Estado" className={`${input} w-auto`}>
           <option value="abiertas">Pendientes y parciales</option>
-          <option value="ENTREGADA">Entregadas</option>
+          <option value="PENDIENTE">Sin entregar nada</option>
+          <option value="PARCIAL">Entrega parcial</option>
+          <option value="ENTREGADA">Entregado completo</option>
           <option value="CANCELADA">Canceladas</option>
           <option value="todas">Todas</option>
+        </select>
+        <select name="orden" defaultValue={orden} aria-label="Ordenar" className={`${input} w-auto`}>
+          {Object.entries(ORDENES).map(([v, t]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
         </select>
         <button type="submit" className="rounded-lg bg-rose-deep px-4 py-2 text-sm font-semibold text-white hover:bg-rose-deeper">
           Filtrar
@@ -251,7 +323,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
       </form>
       <p className="mb-3 text-sm text-soft">
         {lista.length} preventa(s)
-        {(sp.q || sp.estado) && (
+        {(sp.q || sp.estado || sp.orden) && (
           <>
             {" · "}
             <Link href="/preventa" className="font-medium text-rose-deep hover:underline">
@@ -287,9 +359,15 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estadoPreventaClass(p.status)}`}>{ESTADOS_PREVENTA[p.status]}</span>
                   </span>
                 </div>
-                <div className="mt-0.5 truncate text-sm">
-                  {p.lines.map((l) => `${fmtQty(l.quantity)} × ${l.product.name}`).join(" · ")}
-                </div>
+                {p.status === "CANCELADA" ? (
+                  <div className="mt-0.5 truncate text-sm">{p.lines.map((l) => `${fmtQty(l.quantity)} × ${l.product.name}`).join(" · ")}</div>
+                ) : (
+                  <div className="mt-1.5 space-y-2 sm:space-y-1">
+                    {p.lines.map((l) => (
+                      <AvanceLinea key={l.id} l={l} />
+                    ))}
+                  </div>
+                )}
               </summary>
               <div className="mt-3 border-t border-blush-100 pt-2">
                 <table className="w-full text-sm">
