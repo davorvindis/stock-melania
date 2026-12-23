@@ -4,7 +4,7 @@ import { requireSection } from "@/lib/auth";
 import { COMPONENTES, getHistorialItem, margen, nombreMes, variacion } from "@/lib/compras";
 import { fmtMoney } from "@/lib/types";
 import { conPrecioDeLista } from "@/lib/precios";
-import { Card, PageTitle, th, td } from "@/components/ui";
+import { Card, PageTitle, Stat, th, td } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -87,26 +87,31 @@ export default async function HistorialItem({ searchParams }: { searchParams: Pr
       ) : (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <Card>
-              <div className="text-sm text-soft">
-                Costo: {nombreMes(primera.period)} → {nombreMes(ultima.period)}
-              </div>
-              <div className="mt-1 font-display text-3xl leading-none">
-                {pct(variacion(Number(ultima.total_cost), Number(primera.total_cost)))}
-              </div>
-            </Card>
-            <Card>
-              <div className="text-sm text-soft">Precio de venta en el mismo período</div>
-              <div className="mt-1 font-display text-3xl leading-none">
-                {pct(variacion(ultima.sale_price, primera.sale_price))}
-              </div>
-            </Card>
-            <Card>
-              <div className="text-sm text-soft">Margen actual</div>
-              <div className="mt-1 font-display text-3xl leading-none">
-                {pct(margen(ultima.sale_price, Number(ultima.total_cost)))}
-              </div>
-            </Card>
+            <Stat
+              chico
+              label={`Costo: ${nombreMes(primera.period)} → ${nombreMes(ultima.period)}`}
+              value={pct(variacion(Number(ultima.total_cost), Number(primera.total_cost)))}
+              hint={`${fmtMoney(primera.total_cost)} → ${fmtMoney(ultima.total_cost)} (sin IVA)`}
+              href="#meses"
+            />
+            <Stat
+              chico
+              label="Precio de venta en el mismo período"
+              value={pct(variacion(ultima.sale_price, primera.sale_price))}
+              hint={`${fmtMoney(primera.sale_price)} → ${fmtMoney(ultima.sale_price)} (con IVA)`}
+              href="#meses"
+            />
+            <Stat
+              chico
+              label="Margen actual"
+              value={pct(margen(ultima.sale_price, Number(ultima.total_cost)))}
+              hint={
+                ultima.sale_price != null
+                  ? `Precio sin IVA ${fmtMoney(sinIva(Number(ultima.sale_price)))} − costo ${fmtMoney(ultima.total_cost)}`
+                  : "Falta el precio de venta"
+              }
+              href="#meses"
+            />
           </div>
 
           <Card className="mb-4">
@@ -120,6 +125,7 @@ export default async function HistorialItem({ searchParams }: { searchParams: Pr
             />
           </Card>
 
+          <div id="meses" className="scroll-mt-4" />
           <Card>
             <div className="overflow-x-auto">
               <table className="w-full">

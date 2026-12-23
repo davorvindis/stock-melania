@@ -2,15 +2,36 @@ import Link from "next/link";
 import { requireSection } from "@/lib/auth";
 import { cierresSinVer, getCierres, totalesDe } from "@/lib/caja";
 import { getCajaFuerte } from "@/lib/caja-fuerte";
-import { CONTADORES, dolares, faltaCuenta, pesos } from "@/lib/caja-calc";
+import { CONTADORES, dolares, faltaCuenta, pesos, ventaDe, type LineaCaja } from "@/lib/caja-calc";
 import { hoyAR } from "@/lib/backup";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
 import { Card, Flash, PageTitle, th, td } from "@/components/ui";
 import { RangoFechas } from "@/components/rango-fechas";
 
 export const dynamic = "force-dynamic";
 
-type SP = { ok?: string; error?: string; desde?: string; hasta?: string; mes?: string };
+type SP = { ok?: string; error?: string; desde?: string; hasta?: string; mes?: string; det?: string };
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+// detalle de cada tarjeta: de qué pagos sale el número
+const num = (v: unknown) => Number(v) || 0;
+const DETALLES: Record<string, { titulo: string; monto: (l: LineaCaja) => number }> = {
+  ingresos: { titulo: "Total ingresos", monto: ventaDe },
+  mayorista: { titulo: "Mayorista", monto: (l) => (l.kind === "MAYORISTA" ? ventaDe(l) : 0) },
+  minorista: { titulo: "Minorista", monto: (l) => (l.kind === "MAYORISTA" ? 0 : ventaDe(l)) },
+  efectivo: { titulo: "Efectivo", monto: (l) => num(l.cash) },
+  transferencia: { titulo: "Transferencia", monto: (l) => num(l.transfer) },
+  link: { titulo: "Link MP y Posnet", monto: (l) => num(l.mp_link) + num(l.posnet) },
+};
+const mediosDe = (l: LineaCaja) =>
+  [
+    [l.cash, "efectivo"],
+    [l.posnet, "posnet"],
+    [l.mp_link, "link MP"],
+    [l.transfer, "transferencia"],
+  ]
+    .filter(([v]) => num(v))
+    .map(([, m]) => m)
+    .join(" + ");
 const dmy = (f: string) => f.split("-").reverse().join("/");
 const esFecha = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -57,6 +78,10 @@ export default async function CajaPage({ searchParams }: { searchParams: Promise
   const meses = [...new Set(todos.map((c) => c.closing_date.slice(0, 7)))].sort().reverse();
   const anios = [...new Set(todos.map((c) => c.closing_date.slice(0, 4)))].sort().reverse();
   const hoyCargado = todos.find((c) => c.closing_date === hoy);
+  const det = sp.det && (sp.det in DETALLES || sp.det === "gastos") ? sp.det : null;
+  const urlDet = (d: string | null) => `/caja?desde=${desde}&hasta=${hasta}${d ? `&det=${d}` : ""}#detalle`;
+  const pagosDet = det && det !== "gastos" ? cierres.flatMap((c) => c.lines.map((l) => ({ c, l, monto: DETALLES[det].monto(l) })).filter((x) => x.monto !== 0)) : [];
+  const gastosDet = det === "gastos" ? cierres.flatMap((c) => c.expenses.map((g) => ({ c, g }))) : [];
   const excel = `/api/caja/excel?desde=${desde}&hasta=${hasta}`;
   const periodo = desde === hasta ? dmy(desde) : `${dmy(desde)} al ${dmy(hasta)}`;
 
@@ -134,21 +159,81 @@ export default async function CajaPage({ searchParams }: { searchParams: Promise
 
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
-          ["Total ingresos", pesos(total.ventas), true],
-          ["Mayorista", pesos(total.mayorista), false],
-          ["Minorista", pesos(total.minorista), false],
-          ["Gastos", `− ${pesos(total.gastos)}${total.gastosUsd ? ` · ${dolares(total.gastosUsd)}` : ""}`, false],
-          ["Neto (ingresos − gastos)", pesos(total.neto), true],
-          ["Efectivo", pesos(total.efectivo), false],
-          ["Transferencia", pesos(total.transferencia), false],
-          ["Link MP / Posnet", `${pesos(total.link)} / ${pesos(total.posnet)}`, false],
-        ].map(([k, v, fuerte]) => (
-          <div key={k as string} className={`rounded-xl border p-3 ${fuerte ? "border-rose-deep/30 bg-blush-100" : "border-blush-100 bg-white"}`}>
+          ["Total ingresos", pesos(total.ventas), true, "ingresos"],
+          ["Mayorista", pesos(total.mayorista), false, "mayorista"],
+          ["Minorista", pesos(total.minorista), false, "minorista"],
+          ["Gastos", `− ${pesos(total.gastos)}${total.gastosUsd ? ` · ${dolares(total.gastosUsd)}` : ""}`, false, "gastos"],
+          ["Neto (ingresos − gastos)", pesos(total.neto), true, "neto"],
+          ["Efectivo", pesos(total.efectivo), false, "efectivo"],
+          ["Transferencia", pesos(total.transferencia), false, "transferencia"],
+          ["Link MP / Posnet", `${pesos(total.link)} / ${pesos(total.posnet)}`, false, "link"],
+        ].map(([k, v, fuerte, d]) => (
+          <a
+            key={k as string}
+            href={d === "neto" ? "#cierres" : urlDet(d as string)}
+            className={`block rounded-xl border p-3 hover:border-blush ${fuerte ? "bg-blush-100" : "bg-white"} ${det === d ? "border-rose-deep ring-1 ring-rose-deep" : fuerte ? "border-rose-deep/30" : "border-blush-100"}`}
+          >
             <div className="text-xs text-soft">{k}</div>
             <div className={`mt-1 ${fuerte ? "font-display text-2xl" : "font-semibold"}`}>{v}</div>
-          </div>
+            <div className="mt-1 text-xs font-medium text-rose-deep">{d === "neto" ? "Ver día por día →" : "Ver detalle →"}</div>
+          </a>
         ))}
       </div>
+
+      <div id="detalle" className="scroll-mt-4" />
+      {det && (
+        <Card className="mb-4">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">
+              {det === "gastos"
+                ? `Gastos: ${gastosDet.length} · ${pesos(total.gastos)}${total.gastosUsd ? ` · ${dolares(total.gastosUsd)}` : ""}`
+                : `${DETALLES[det].titulo}: ${pagosDet.length} pago(s) · ${pesos(pagosDet.reduce((s, x) => s + x.monto, 0))}`}
+            </h2>
+            <a href={urlDet(null)} className="text-sm font-medium text-rose-deep hover:underline">
+              Cerrar detalle
+            </a>
+          </div>
+          <div className="max-h-[28rem] overflow-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-line">
+                  {(det === "gastos" ? ["Día", "Gasto", "Importe"] : ["Día", "Cliente", "Pedido", "Medio", "Dónde entró", "Importe"]).map((h) => (
+                    <th key={h} className={`${th} ${h === "Importe" ? "text-right" : ""} ${["Pedido", "Medio", "Dónde entró"].includes(h) ? "hidden sm:table-cell" : ""}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pagosDet.map(({ c, l, monto }, i) => (
+                  <tr key={i} className="border-b border-blush-100">
+                    <td className={`${td} whitespace-nowrap`}>
+                      <Link href={`/caja/${c.closing_date}`} className="text-rose-deep hover:underline">{dmy(c.closing_date).slice(0, 5)}<span className="hidden sm:inline">{dmy(c.closing_date).slice(5)}</span></Link>
+                    </td>
+                    <td className={td}>
+                      {l.customer || l.description || "—"}
+                      <span className="block text-xs text-soft">{l.kind === "MAYORISTA" ? "mayorista" : "minorista"}</span>
+                      <span className="block text-xs text-soft sm:hidden">{[l.order_ref, mediosDe(l), l.account].filter(Boolean).join(" · ")}</span>
+                    </td>
+                    <td className={`${td} hidden text-soft sm:table-cell`}>{l.order_ref || "—"}</td>
+                    <td className={`${td} hidden text-soft sm:table-cell`}>{mediosDe(l)}</td>
+                    <td className={`${td} hidden text-soft sm:table-cell`}>{l.account || "—"}</td>
+                    <td className={`${td} whitespace-nowrap text-right font-semibold`}>{pesos(monto)}</td>
+                  </tr>
+                ))}
+                {gastosDet.map(({ c, g }) => (
+                  <tr key={g.id} className="border-b border-blush-100">
+                    <td className={`${td} whitespace-nowrap`}>
+                      <Link href={`/caja/${c.closing_date}`} className="text-rose-deep hover:underline">{dmy(c.closing_date).slice(0, 5)}<span className="hidden sm:inline">{dmy(c.closing_date).slice(5)}</span></Link>
+                    </td>
+                    <td className={td}>{g.description ?? "—"}</td>
+                    <td className={`${td} whitespace-nowrap text-right font-semibold`}>{g.currency === "USD" ? dolares(Number(g.amount)) : pesos(Number(g.amount))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {pagosDet.length + gastosDet.length === 0 && <p className="py-2 text-sm text-soft">Nada en este período.</p>}
+          </div>
+        </Card>
+      )}
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Card>
@@ -205,7 +290,7 @@ export default async function CajaPage({ searchParams }: { searchParams: Promise
         </Card>
       </div>
 
-      <h2 className="mb-2 font-display text-2xl tracking-wide">Cierres</h2>
+      <h2 id="cierres" className="mb-2 scroll-mt-4 font-display text-2xl tracking-wide">Cierres</h2>
       <div className="space-y-2 md:hidden">
         {filas.map(({ c, t }) => (
           <Link key={c.id} href={`/caja/${c.closing_date}`} className="block rounded-lg border border-blush-100 bg-white p-3 hover:border-blush">
@@ -285,6 +370,7 @@ export default async function CajaPage({ searchParams }: { searchParams: Promise
         </label>
         <button type="submit" className="rounded-lg border border-line bg-white px-4 py-2 font-medium text-rose-deep hover:border-blush">Abrir</button>
       </form>
+      <IrAlDetalle />
     </div>
   );
 }

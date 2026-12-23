@@ -232,6 +232,7 @@ export default async function Forecast({ searchParams }: { searchParams: Promise
               <div className="text-sm text-soft">{ESTADOS[e].label}</div>
               <div className="mt-1 font-display text-4xl leading-none">{cuenta(e)}</div>
               <div className="text-xs text-soft">producto(s)</div>
+              <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>
             </Card>
           </Link>
         ))}

@@ -65,10 +65,11 @@ export type ResumenTanda = {
   // preventas por estado de entrega (de este producto)
   preventasCompletas: number;
   preventasParciales: number;
+  parciales: PreventaSinEntrega[]; // recibieron una parte, primero las que menos recibieron
   sinEntrega: PreventaSinEntrega[]; // todavía no recibieron nada, de la más vieja a la más nueva
 };
 
-export type PreventaSinEntrega = { id: string; cliente: string; fecha: string; pedido: string | null; cantidad: number };
+export type PreventaSinEntrega = { id: string; cliente: string; fecha: string; pedido: string | null; cantidad: number; entregado: number };
 
 export async function getResumenTanda(): Promise<ResumenTanda> {
   const t = TANDA_MONODOSIS;
@@ -114,12 +115,19 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     porPreventa.set(l.preorder.id, x);
   }
   const estados = [...porPreventa.values()];
+  const aFila = (x: (typeof estados)[number]): PreventaSinEntrega => ({
+    id: x.p.id, cliente: x.p.customer, fecha: x.p.order_date, pedido: x.p.order_ref, cantidad: x.pedido, entregado: x.entregado,
+  });
+  const parciales = estados
+    .filter((x) => x.entregado > 0 && x.entregado < x.pedido)
+    .sort((a, b) => a.entregado / a.pedido - b.entregado / b.pedido)
+    .map(aFila);
   const sinEntrega: PreventaSinEntrega[] = estados
     .filter((x) => x.entregado <= 0 && x.pedido > 0)
     .sort((a, b) => a.p.order_date.localeCompare(b.p.order_date) || a.p.created_at.localeCompare(b.p.created_at))
-    .map((x) => ({ id: x.p.id, cliente: x.p.customer, fecha: x.p.order_date, pedido: x.p.order_ref, cantidad: x.pedido }));
+    .map(aFila);
   const preventasCompletas = estados.filter((x) => x.entregado >= x.pedido).length;
-  const preventasParciales = estados.filter((x) => x.entregado > 0 && x.entregado < x.pedido).length;
+  const preventasParciales = parciales.length;
 
   // ventas sueltas de los lotes de la tanda (sin entregas de preventa ni revertidas)
   const lotes = [...new Set((ingresos.data ?? []).map((m) => m.lot_id as string))];
@@ -181,6 +189,7 @@ export async function getResumenTanda(): Promise<ResumenTanda> {
     llegoAlTope: vendidas >= t.topePreventa,
     preventasCompletas,
     preventasParciales,
+    parciales,
     sinEntrega,
   };
 }

@@ -6,6 +6,7 @@ import { getBalances, getProducts, isAvailable } from "@/lib/queries";
 import { ESTADOS_PREVENTA, MEDIOS_PAGO, estadoPreventaClass, getPreventas, getReservasPreventa, numeroComprobante, pendiente, resumenPago, type LineaPreventa, type Preventa } from "@/lib/preventa";
 import { anularPagoPreventa, cancelarPreventa, crearPreventa, editarPreventa, entregarPreventas, fijarReservaPreventa, registrarPagoPreventa } from "@/lib/preventa-actions";
 import { fmtDate, fmtMoney, fmtQty } from "@/lib/types";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { getResumenTanda, TANDA_MONODOSIS } from "@/lib/tanda-monodosis";
 import { AvisoTopeMonodosis } from "@/components/tanda-monodosis";
@@ -300,7 +301,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
       </Card>
       )}
 
-      <form method="get" className="mb-3 flex flex-wrap gap-2">
+      <form id="lista" method="get" className="mb-3 flex scroll-mt-4 flex-wrap gap-2">
         <input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar cliente, pedido o producto…" className={`${input} w-auto flex-1`} />
         <select name="estado" defaultValue={estado} aria-label="Estado" className={`${input} w-auto`}>
           <option value="abiertas">Pendientes y parciales</option>
@@ -626,6 +627,7 @@ export default async function PreventaPage({ searchParams }: { searchParams: Pro
           </Card>
         )}
       </div>
+      <IrAlDetalle />
     </div>
   );
 }

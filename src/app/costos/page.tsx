@@ -16,7 +16,8 @@ import { copiarMes } from "@/lib/compras-actions";
 import { conPrecioDeLista, getCostosPorProducto } from "@/lib/precios";
 import { fmtMoney } from "@/lib/types";
 import { conIva, sinIva } from "@/lib/iva";
-import { Card, Flash, PageTitle, input, th, td } from "@/components/ui";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
+import { Card, Flash, PageTitle, Stat, input, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { CostoForm } from "@/components/costo-form";
 
@@ -166,37 +167,36 @@ export default async function Costos({
         </Card>
       ) : (
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card>
-            <div className="text-sm text-soft">Ítems en {nombreMes(periodo)}</div>
-            <div className="mt-1 font-display text-4xl leading-none">{filas.length}</div>
-          </Card>
-          <Card>
-            <div className="text-sm text-soft">Margen promedio (minorista)</div>
-            <div className={`mt-1 font-display text-4xl leading-none ${claseMargen(margenProm)}`}>{pct(margenProm)}</div>
-          </Card>
-          <Link href={url({ q: "", ver: "subieron" })} className="block">
-            <Card className="h-full hover:border-blush">
-              <div className="text-sm text-soft">
-                Subieron de costo{anterior ? ` vs. ${nombreMes(anterior)}` : ""}
-              </div>
-              <div className={`mt-1 font-display text-4xl leading-none ${subieron.length ? "text-red-700" : ""}`}>
-                {anterior ? subieron.length : "—"}
-              </div>
-            </Card>
-          </Link>
-          <Link href={url({ q: "", ver: "bajaron" })} className="block">
-            <Card className="h-full hover:border-blush">
-              <div className="text-sm text-soft">
-                Bajaron de costo{anterior ? ` vs. ${nombreMes(anterior)}` : ""}
-              </div>
-              <div className={`mt-1 font-display text-4xl leading-none ${bajaron.length ? "text-emerald-700" : ""}`}>
-                {anterior ? bajaron.length : "—"}
-              </div>
-            </Card>
-          </Link>
+          <Stat chico label={`Ítems en ${nombreMes(periodo)}`} value={filas.length} href={`${url({ q: "", ver: null })}#detalle`} />
+          <Stat
+            chico
+            label="Margen promedio (minorista)"
+            value={pct(margenProm)}
+            tono={claseMargen(margenProm)}
+            hint={`Promedio de ${conPrecio.length} ítem(s) con precio de venta`}
+            href={`${url({ q: "", ver: "margen" })}#detalle`}
+            activa={ver === "margen"}
+          />
+          <Stat
+            chico
+            label={`Subieron de costo${anterior ? ` vs. ${nombreMes(anterior)}` : ""}`}
+            value={anterior ? subieron.length : "—"}
+            alert={subieron.length > 0}
+            href={anterior && subieron.length ? `${url({ q: "", ver: "subieron" })}#detalle` : undefined}
+            activa={ver === "subieron"}
+          />
+          <Stat
+            chico
+            label={`Bajaron de costo${anterior ? ` vs. ${nombreMes(anterior)}` : ""}`}
+            value={anterior ? bajaron.length : "—"}
+            tono={bajaron.length ? "text-emerald-700" : undefined}
+            href={anterior && bajaron.length ? `${url({ q: "", ver: "bajaron" })}#detalle` : undefined}
+            activa={ver === "bajaron"}
+          />
         </div>
       )}
 
+      <div id="detalle" className="scroll-mt-4" />
       {periodo && filas.length > 0 && (
         <Card className="mb-4">
           <p className="mb-3 text-xs text-soft">
@@ -378,6 +378,7 @@ export default async function Costos({
           </div>
         </details>
       </Card>
+      <IrAlDetalle />
     </div>
   );
 }

@@ -141,12 +141,17 @@ export async function getCostosPorProducto(): Promise<Map<string, { period: stri
 
 // cuánto subió el costo desde la última suba de precio (costo del mes de la suba vs. el último costo cargado)
 export function subaCostoDesde(costos: { period: string; total: number }[] | undefined, fecha: string | null): number | null {
+  return detalleSubaCosto(costos, fecha)?.pct ?? null;
+}
+
+// lo mismo, con de qué costo y mes a qué costo y mes
+export function detalleSubaCosto(costos: { period: string; total: number }[] | undefined, fecha: string | null) {
   if (!costos?.length || !fecha) return null;
   const mes = `${fecha.slice(0, 7)}-01`;
   const base = [...costos].reverse().find((c) => c.period <= mes) ?? costos[0];
   const ultimo = costos[costos.length - 1];
   if (base === ultimo) return null;
-  return pct(ultimo.total, base.total);
+  return { base, ultimo, pct: pct(ultimo.total, base.total) };
 }
 
 // precio de lista vigente al cierre de cada mes, por producto (para la pestaña Costos)

@@ -28,12 +28,32 @@ export function Card({ children, className = "" }: { children: React.ReactNode; 
 }
 
 // tarjeta de número; con href, toda la tarjeta es un link al detalle de lo que cuenta
-export function Stat({ label, value, alert = false, hint, href }: { label: string; value: string | number; alert?: boolean; hint?: string; href?: string }) {
+// tarjeta de resumen. Con href, toda la tarjeta abre el detalle de lo que cuenta.
+// tono: color del número · chico: número más chico (fechas, montos) · activa: es el detalle que se está mirando
+export function Stat({
+  label,
+  value,
+  alert = false,
+  tono,
+  hint,
+  href,
+  chico = false,
+  activa = false,
+}: {
+  label: string;
+  value: string | number;
+  alert?: boolean;
+  tono?: string;
+  hint?: string;
+  href?: string;
+  chico?: boolean;
+  activa?: boolean;
+}) {
   const contenido = (
     <>
       <div className="text-sm text-soft">{label}</div>
       <div
-        className={`mt-1 font-display text-5xl leading-none ${alert ? "text-red-700" : "text-ink"}`}
+        className={`mt-1 font-display ${chico ? "text-3xl sm:text-4xl" : "text-5xl"} leading-none ${tono ?? (alert ? "text-red-700" : "text-ink")}`}
       >
         {value}
       </div>
@@ -43,7 +63,7 @@ export function Stat({ label, value, alert = false, hint, href }: { label: strin
   );
   if (!href) return <Card>{contenido}</Card>;
   return (
-    <a href={href} className="block rounded-xl border border-line bg-white p-4 transition hover:border-blush hover:shadow-sm">
+    <a href={href} className={`block rounded-xl border bg-white p-4 transition hover:border-blush hover:shadow-sm ${activa ? "border-rose-deep ring-1 ring-rose-deep" : "border-line"}`}>
       {contenido}
     </a>
   );

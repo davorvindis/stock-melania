@@ -214,7 +214,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label="Productos bajo mínimo" value={bajoMinimo.length} alert={bajoMinimo.length > 0} href={bajoMinimo.length > 0 ? "#bajo-minimo" : undefined} />
       </div>
 
-      {tanda && (veTandaMonodosis(user) ? <TarjetaTandaMonodosis r={tanda} /> : <AvanceEntregasMonodosis r={tanda} />)}
+      {tanda && (veTandaMonodosis(user) ? <TarjetaTandaMonodosis r={tanda} veStock={veStock} /> : <AvanceEntregasMonodosis r={tanda} />)}
 
       {resumenCampania && <TarjetaCampania r={resumenCampania} montos={veMontosCampania(user)} />}
 
@@ -363,16 +363,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </div>
           <div className="mb-3 grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-lg bg-blush-50 px-3 py-2">
+            <a href={verTodas ? "/ventas?canal=minorista&vista=pedidos#detalle" : undefined} className={`block rounded-lg bg-blush-50 px-3 py-2 ${verTodas ? "hover:bg-blush-100" : ""}`}>
               <div className="text-xs text-soft">Minorista este mes</div>
               <div className="font-display text-2xl leading-none">{fmtQty(vMin.u)} u.</div>
               <div className="text-xs text-soft">{vMin.p} pedido(s)</div>
-            </div>
-            <div className="rounded-lg bg-blush-50 px-3 py-2">
+              {verTodas && <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>}
+            </a>
+            <a href={verTodas ? "/ventas?canal=mayorista&vista=pedidos#detalle" : undefined} className={`block rounded-lg bg-blush-50 px-3 py-2 ${verTodas ? "hover:bg-blush-100" : ""}`}>
               <div className="text-xs text-soft">Mayorista este mes</div>
               <div className="font-display text-2xl leading-none">{fmtQty(vMay.u)} u.</div>
               <div className="text-xs text-soft">{vMay.p} pedido(s)</div>
-            </div>
+              {verTodas && <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>}
+            </a>
           </div>
           <DailyFlowChart
             days={[...dias.values()]}

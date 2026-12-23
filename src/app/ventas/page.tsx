@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { getLocations, getProducts } from "@/lib/queries";
 import { CANALES, agruparPedidos, getVentas, porPersona, porProducto, rangoMesActual } from "@/lib/ventas";
 import { MOVEMENT_LABELS, fmtDate, fmtDateTime, fmtQty } from "@/lib/types";
-import { Card, PageTitle, input, th, td } from "@/components/ui";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
+import { Card, PageTitle, Stat, input, th, td } from "@/components/ui";
 import { RangoFechas } from "@/components/rango-fechas";
 
 export const dynamic = "force-dynamic";
@@ -40,20 +41,26 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<S
   const f = { ...sp, desde: sp.desde ?? def.desde, hasta: sp.hasta ?? def.hasta };
   const vista = VISTAS.some(([v]) => v === sp.vista) ? sp.vista! : "resumen";
 
-  const [lineas, productos, ubicaciones, { data: perfiles }] = await Promise.all([
-    getVentas(f),
+  // se leen siempre todos los canales: las tarjetas muestran el total de cada uno aunque se mire uno solo
+  const [ventas, otras, productos, ubicaciones, { data: perfiles }] = await Promise.all([
+    getVentas({ ...f, canal: "" }),
+    getVentas({ ...f, canal: "otras" }),
     getProducts(),
     getLocations(),
     db().from("profiles").select("alias").order("alias"),
   ]);
+  const canal = sp.canal && sp.canal in CANALES ? sp.canal : "";
+  const lineas = canal === "otras" ? otras : ventas.filter((l) => CANALES[canal].tipos.includes(l.type));
   const pedidos = agruparPedidos(lineas);
   const prods = porProducto(lineas);
+  const prodsVentas = porProducto(ventas);
+  const pedidosVentas = agruparPedidos(ventas);
   const personas = porPersona(pedidos);
-  const uMin = prods.reduce((s, p) => s + p.minorista, 0);
-  const uMay = prods.reduce((s, p) => s + p.mayorista, 0);
-  const uOtras = prods.reduce((s, p) => s + p.otras, 0);
-  const pMin = pedidos.filter((p) => p.tipo === "SALE").length;
-  const pMay = pedidos.filter((p) => p.tipo === "WHOLESALE_SALE").length;
+  const uMin = prodsVentas.reduce((s, p) => s + p.minorista, 0);
+  const uMay = prodsVentas.reduce((s, p) => s + p.mayorista, 0);
+  const uOtras = porProducto(otras).reduce((s, p) => s + p.otras, 0);
+  const pMin = pedidosVentas.filter((p) => p.tipo === "SALE").length;
+  const pMay = pedidosVentas.filter((p) => p.tipo === "WHOLESALE_SALE").length;
 
   const qs = (extra: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -147,29 +154,20 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<S
       )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
-          <div className="text-sm text-soft">Minorista</div>
-          <div className="mt-1 font-display text-4xl leading-none">{fmtQty(uMin)} u.</div>
-          <div className="text-xs text-soft">{pMin} pedido(s)</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-soft">Mayorista</div>
-          <div className="mt-1 font-display text-4xl leading-none">{fmtQty(uMay)} u.</div>
-          <div className="text-xs text-soft">{pMay} pedido(s)</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-soft">Total vendido</div>
-          <div className="mt-1 font-display text-4xl leading-none">{fmtQty(uMin + uMay)} u.</div>
-          <div className="text-xs text-soft">{prods.filter((p) => p.minorista + p.mayorista > 0).length} producto(s) distintos</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-soft">Otras salidas</div>
-          <div className="mt-1 font-display text-4xl leading-none">{fmtQty(uOtras)} u.</div>
-          <div className="text-xs text-soft">{sp.canal === "otras" ? "regalo, muestra, uso interno" : "elegí el canal “Otras salidas”"}</div>
-        </Card>
+        <Stat chico label="Minorista" value={`${fmtQty(uMin)} u.`} hint={`${pMin} pedido(s)`} href={`/ventas${qs({ canal: "minorista", vista: "pedidos" })}#detalle`} activa={canal === "minorista"} />
+        <Stat chico label="Mayorista" value={`${fmtQty(uMay)} u.`} hint={`${pMay} pedido(s)`} href={`/ventas${qs({ canal: "mayorista", vista: "pedidos" })}#detalle`} activa={canal === "mayorista"} />
+        <Stat
+          chico
+          label="Total vendido"
+          value={`${fmtQty(uMin + uMay)} u.`}
+          hint={`${prodsVentas.length} producto(s) distintos`}
+          href={`/ventas${qs({ canal: undefined, vista: "productos" })}#detalle`}
+          activa={!canal && vista === "productos"}
+        />
+        <Stat chico label="Otras salidas" value={`${fmtQty(uOtras)} u.`} hint="regalo, muestra, uso interno" href={`/ventas${qs({ canal: "otras", vista: "pedidos" })}#detalle`} activa={canal === "otras"} />
       </div>
 
-      <div className="mb-4 inline-flex rounded-lg border border-line bg-white p-1 text-sm">
+      <div id="detalle" className="mb-4 inline-flex scroll-mt-4 rounded-lg border border-line bg-white p-1 text-sm">
         {VISTAS.map(([v, l]) => (
           <Link
             key={v}
@@ -180,6 +178,15 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<S
           </Link>
         ))}
       </div>
+
+      {canal && (
+        <p className="mb-3 text-sm text-soft">
+          Mostrando: <b className="text-ink">{CANALES[canal].label}</b> ·{" "}
+          <Link href={`/ventas${qs({ canal: undefined })}`} className="font-medium text-rose-deep hover:underline">
+            Ver minorista y mayorista
+          </Link>
+        </p>
+      )}
 
       {lineas.length === 0 && (
         <Card>
@@ -247,7 +254,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<S
                   <th className={th}>SKU</th>
                   <th className={th}>Minorista</th>
                   <th className={th}>Mayorista</th>
-                  {uOtras > 0 && <th className={th}>Otras salidas</th>}
+                  {canal === "otras" && <th className={th}>Otras salidas</th>}
                   <th className={th}>Total</th>
                 </tr>
               </thead>
@@ -262,7 +269,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<S
                     <td className={`${td} font-mono text-xs text-soft`}>{p.sku}</td>
                     <td className={td}>{p.minorista ? fmtQty(p.minorista) : "—"}</td>
                     <td className={td}>{p.mayorista ? fmtQty(p.mayorista) : "—"}</td>
-                    {uOtras > 0 && <td className={td}>{p.otras ? fmtQty(p.otras) : "—"}</td>}
+                    {canal === "otras" && <td className={td}>{p.otras ? fmtQty(p.otras) : "—"}</td>}
                     <td className={`${td} font-semibold`}>
                       {fmtQty(p.total)} <span className="text-xs font-normal text-soft">{p.unit}</span>
                     </td>
@@ -312,6 +319,7 @@ export default async function Ventas({ searchParams }: { searchParams: Promise<S
           ))}
         </div>
       )}
+      <IrAlDetalle />
     </div>
   );
 }

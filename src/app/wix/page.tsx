@@ -9,6 +9,7 @@ import { cambiarOpcionesWix, cambiarPulsador, guardarCupoWeb, quitarCupoWeb, con
 import { getCuposVigentes } from "@/lib/wix/cupos";
 import { db } from "@/lib/db";
 import { fmtDateTime, fmtQty } from "@/lib/types";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
 import { Card, Flash, PageTitle, Stat, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -16,11 +17,16 @@ export const dynamic = "force-dynamic";
 
 const btn = "rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium hover:bg-blush-50";
 
-export default async function WixPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function WixPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; ev?: string }> }) {
   await requireSection("wix");
   await requireRole("ADMIN");
   const sp = await searchParams;
-  const [s, eventos, conteo, eq, salud, cupos] = await Promise.all([getWixSettings(), getEventosWix(), contarEventos(), resumenEquivalenciasWix(), getSaludWix(), getCuposVigentes()]);
+  // detalle de las tarjetas: solo los eventos pendientes o con error
+  const ev = sp.ev === "pendientes" || sp.ev === "error" ? sp.ev : null;
+  const [s, eventos, conteo, eq, salud, cupos, sinMapear, ultimaDif] = await Promise.all([getWixSettings(), getEventosWix(60, ev === "pendientes" ? ["PENDING", "PAUSED"] : ev === "error" ? ["ERROR"] : undefined), contarEventos(), resumenEquivalenciasWix(), getSaludWix(), getCuposVigentes(),
+    db().from("channel_skus").select("id, external_sku, label").eq("active", true).is("wix_product_id", null).order("external_sku").then((r) => r.data ?? []),
+    db().from("audit_logs").select("at, detail").eq("action", "wix:inventory_diff").order("at", { ascending: false }).limit(1).maybeSingle().then((r) => r.data as { at: string; detail: { diferencias?: { sku: string; wix: number | null; melania: number }[] } } | null),
+  ]);
   // nombre del producto, lo que muestra Wix en el SKU del cupo y cuántos SKU más quedan en 0
   const infoCupo = new Map<string, { nombre: string; enWix: number | null; otros: number }>();
   if (cupos.length) {
@@ -96,16 +102,62 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
       <PanelSaludWix s={salud} />
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Stat label="Eventos pendientes" value={(conteo.PENDING ?? 0) + pausados} alert={(conteo.PENDING ?? 0) + pausados > 0} />
-        <Stat label="Eventos con error" value={conteo.ERROR ?? 0} alert={(conteo.ERROR ?? 0) > 0} />
-        <Stat label="SKU mapeados en Wix" value={`${eq.mapeadas}/${eq.total}`} alert={eq.mapeadas < eq.total} />
-        <Stat label="Último sondeo" value={s.last_poll_at ? fmtDateTime(s.last_poll_at) : "—"} />
+        <Stat label="Eventos pendientes" value={(conteo.PENDING ?? 0) + pausados} alert={(conteo.PENDING ?? 0) + pausados > 0} hint={(conteo.PENDING ?? 0) + pausados > 0 ? undefined : "Nada pendiente"} href={(conteo.PENDING ?? 0) + pausados > 0 ? "/wix?ev=pendientes#eventos" : undefined} activa={ev === "pendientes"} />
+        <Stat label="Eventos con error" value={conteo.ERROR ?? 0} alert={(conteo.ERROR ?? 0) > 0} hint={conteo.ERROR ? undefined : "Sin errores"} href={conteo.ERROR ? "/wix?ev=error#eventos" : undefined} activa={ev === "error"} />
+        <Stat label="SKU mapeados en Wix" value={`${eq.mapeadas}/${eq.total}`} alert={eq.mapeadas < eq.total} hint={eq.mapeadas < eq.total ? `Faltan ${eq.total - eq.mapeadas}` : "Todos vinculados"} href={eq.mapeadas < eq.total ? "#sin-mapear" : "/equivalencias"} />
+        <Stat chico label="Último sondeo" value={s.last_poll_at ? fmtDateTime(s.last_poll_at) : "—"} hint="Última vez que buscó pedidos nuevos" href="/wix#eventos" />
         <Stat
+          chico
           label="Última conciliación"
           value={s.last_reconcile_at ? `${fmtDateTime(s.last_reconcile_at)} · ${s.last_reconcile_diffs ?? 0} dif.` : "—"}
           alert={(s.last_reconcile_diffs ?? 0) > 0}
+          hint="Compara el stock de Wix con el nuestro"
+          href={ultimaDif ? "#conciliacion" : undefined}
         />
       </div>
+
+      {sinMapear.length > 0 && (
+        <Card className="mt-4 border-red-200">
+          <h2 id="sin-mapear" className="mb-2 scroll-mt-4 font-semibold">SKU que no se encontraron en Wix ({sinMapear.length})</h2>
+          <ul className="space-y-1 text-sm">
+            {sinMapear.map((x) => (
+              <li key={x.id}>
+                <Link href={`/equivalencias/${x.id}`} className="font-mono text-rose-deep hover:underline">{x.external_sku}</Link> {x.label}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {ultimaDif && (
+        <details id="conciliacion" className="mt-4 scroll-mt-4 rounded-xl border border-line bg-white p-4" open={(s.last_reconcile_diffs ?? 0) > 0}>
+          <summary className="cursor-pointer font-semibold">
+            Últimas diferencias que encontró la conciliación ({ultimaDif.detail?.diferencias?.length ?? 0} SKU, {fmtDateTime(ultimaDif.at)})
+          </summary>
+          <p className="my-2 text-xs text-soft">
+            Lo que mostraba Wix y lo que correspondía. Se corrigen solas: es normal que aparezcan algunas si se vendió algo justo en ese momento.
+          </p>
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className={th}>SKU</th>
+                  <th className={`${th} text-right`}>Mostraba Wix</th>
+                  <th className={`${th} text-right`}>Correspondía</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(ultimaDif.detail?.diferencias ?? []).map((d) => (
+                  <tr key={d.sku} className="border-b border-blush-100">
+                    <td className={`${td} font-mono text-xs`}>{d.sku}</td>
+                    <td className={`${td} text-right`}>{d.wix == null ? "—" : fmtQty(d.wix)}</td>
+                    <td className={`${td} text-right font-semibold`}>{fmtQty(d.melania)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <Card>
@@ -169,10 +221,10 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
                     <p className="text-xs text-soft">Desde {fmtDateTime(c.desde)} · {c.actor}</p>
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <Stat label="Cupo" value={fmtQty(c.cupo)} />
-                    <Stat label="Vendido por la web" value={fmtQty(c.vendido)} />
-                    <Stat label="Queda del cupo" value={fmtQty(c.restante)} alert={c.restante === 0} />
-                    <Stat label="Wix muestra ahora" value={i?.enWix != null ? fmtQty(i.enWix) : "—"} />
+                    <Stat label="Cupo" value={fmtQty(c.cupo)} hint="Lo máximo que se vende por la web" />
+                    <Stat label="Vendido por la web" value={fmtQty(c.vendido)} hint="Pedidos web desde que se creó el cupo" />
+                    <Stat label="Queda del cupo" value={fmtQty(c.restante)} alert={c.restante === 0} hint="Cupo menos lo vendido" />
+                    <Stat label="Wix muestra ahora" value={i?.enWix != null ? fmtQty(i.enWix) : "—"} hint="Última cantidad publicada" />
                   </div>
                   {i && i.otros > 0 && <p className="mt-2 text-xs text-soft">Otros {i.otros} SKU de Wix con este producto (combos, kits, packs) quedan en 0.</p>}
                   <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -209,7 +261,10 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
       </Card>
 
       <Card className="mt-4">
-        <h2 className="mb-2 font-semibold">Últimos eventos</h2>
+        <h2 id="eventos" className="mb-2 scroll-mt-4 font-semibold">
+          {ev ? (ev === "error" ? "Eventos con error" : "Eventos pendientes") : "Últimos eventos"}
+          {ev && <Link href="/wix#eventos" className="ml-2 text-sm font-medium text-rose-deep hover:underline">Ver todos</Link>}
+        </h2>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -250,6 +305,7 @@ export default async function WixPage({ searchParams }: { searchParams: Promise<
           </table>
         </div>
       </Card>
+      <IrAlDetalle />
     </div>
   );
 }

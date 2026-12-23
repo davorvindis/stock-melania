@@ -5,6 +5,7 @@ import { adjuntarCertificado, bajaEmpleado, crearEmpleado, eliminarRegistro, eli
 import { SeleccionMasiva } from "@/components/seleccion-masiva";
 import { nombreMes } from "@/lib/compras";
 import { fmtDate } from "@/lib/types";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
 import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -59,12 +60,13 @@ export default async function Faltas({ searchParams }: { searchParams: Promise<S
         {empleados.map((e) => {
           const s = saldo.get(e.id) ?? { total: 0, mes: 0 };
           return (
-            <Link key={e.id} href={`/faltas?empleado=${e.id}`} className="block rounded-xl border border-line bg-white p-4 hover:border-blush">
+            <Link key={e.id} href={`/faltas?empleado=${e.id}#detalle`} className="block rounded-xl border border-line bg-white p-4 hover:border-blush">
               <div className="text-sm font-semibold">{e.name}</div>
               <div className={`mt-1 font-display text-3xl leading-none ${claseSaldo(s.total)}`}>{fmtHoras(s.total)}</div>
               <div className="mt-1 text-xs text-soft">
                 {s.total > 0 ? "a favor" : s.total < 0 ? "debe" : "al día"} · este mes {fmtHoras(s.mes)}
               </div>
+              <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>
             </Link>
           );
         })}
@@ -195,7 +197,7 @@ export default async function Faltas({ searchParams }: { searchParams: Promise<S
         </Card>
       )}
 
-      <form method="get" className="mb-3 flex flex-wrap gap-2">
+      <form id="detalle" method="get" className="mb-3 flex scroll-mt-4 flex-wrap gap-2">
         <select name="empleado" defaultValue={sp.empleado ?? ""} aria-label="Empleado" className={`${input} w-auto`}>
           <option value="">Todos</option>
           {empleados.map((e) => (
@@ -316,6 +318,7 @@ export default async function Faltas({ searchParams }: { searchParams: Promise<S
           </form>
         </details>
       </Card>
+      <IrAlDetalle />
     </div>
   );
 }

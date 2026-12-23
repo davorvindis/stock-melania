@@ -5,6 +5,7 @@ import { revisarMovimientoCF, traspasarCajaChica } from "@/lib/caja-fuerte-actio
 import { hoyAR } from "@/lib/backup";
 import { dolares, pesos } from "@/lib/caja-calc";
 import { fmtDateTime } from "@/lib/types";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
 import { Card, Flash, PageTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { FormCajaFuerte } from "@/components/form-caja-fuerte";
@@ -31,15 +32,18 @@ const quien = (m: MovimientoCF) =>
 const campo =
   "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base focus:border-blush focus:outline-none focus:ring-2 focus:ring-blush-100";
 
-export default async function CajaFuertePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function CajaFuertePage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; moneda?: string }> }) {
   const user = await requireSection("caja");
   const sp = await searchParams;
   const aprueba = user.role === "ADMIN" && can(user, "caja");
   const cf = await getCajaFuerte();
+  const moneda = sp.moneda === "ARS" || sp.moneda === "USD" ? sp.moneda : null;
   const historial = [
     ...cf.movimientos.map((m) => ({ fecha: m.movement_date, m })),
     ...cf.entradas.map((e) => ({ fecha: e.fecha, e })),
-  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  ]
+    .filter((h) => !moneda || ("m" in h && h.m ? h.m.currency === moneda : "e" in h && h.e ? !!(moneda === "ARS" ? h.e.ars : h.e.usd) : false))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   return (
     <div className="max-w-4xl">
@@ -55,20 +59,26 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
       </p>
 
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-rose-deep/30 bg-blush-100 p-3">
+        <Link href="/caja/fuerte?moneda=ARS#historial" className="block rounded-xl border border-rose-deep/30 bg-blush-100 p-3 hover:border-rose-deep">
           <div className="text-xs text-soft">Pendiente de retirar (pesos)</div>
           <div className="mt-1 font-display text-2xl">{pesos(cf.porRetirar.ARS)}</div>
-        </div>
-        <div className="rounded-xl border border-rose-deep/30 bg-blush-100 p-3">
+          <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>
+        </Link>
+        <Link href="/caja/fuerte?moneda=USD#historial" className="block rounded-xl border border-rose-deep/30 bg-blush-100 p-3 hover:border-rose-deep">
           <div className="text-xs text-soft">Pendiente de retirar (USD)</div>
           <div className="mt-1 font-display text-2xl">{dolares(cf.porRetirar.USD)}</div>
-        </div>
-        <div className="rounded-xl border border-blush-100 bg-white p-3">
+          <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>
+        </Link>
+        <Link href="/caja/fuerte#historial" className="block rounded-xl border border-blush-100 bg-white p-3 hover:border-blush">
           <div className="text-xs text-soft">Saldo en caja fuerte</div>
           <div className="mt-1 font-semibold">{pesos(cf.saldo.ARS)}</div>
           <div className="text-sm">{dolares(cf.saldo.USD)}</div>
-        </div>
-        <div className={`rounded-xl border p-3 ${cf.pendientesAprobar.length ? "border-amber-300 bg-amber-50" : "border-blush-100 bg-white"}`}>
+          <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>
+        </Link>
+        <a
+          href={cf.pendientesAprobar.length ? "#aprobar" : undefined}
+          className={`block rounded-xl border p-3 ${cf.pendientesAprobar.length ? "border-amber-300 bg-amber-50" : "border-blush-100 bg-white"}`}
+        >
           <div className="text-xs text-soft">Esperando aprobación</div>
           <div className="mt-1 font-semibold">{cf.pendientesAprobar.length} movimiento(s)</div>
           {(cf.pendiente.ARS > 0 || cf.pendiente.USD > 0) && (
@@ -77,8 +87,10 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
               {cf.pendiente.USD ? ` · ${dolares(cf.pendiente.USD)}` : ""}
             </div>
           )}
-        </div>
+          {cf.pendientesAprobar.length > 0 && <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>}
+        </a>
       </div>
+      <div id="aprobar" className="scroll-mt-4" />
 
       {cf.pendientesAprobar.length > 0 && (
         <Card className="mb-4 border-amber-300">
@@ -168,7 +180,15 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
         </form>
       </details>
 
-      <h2 className="mb-2 font-display text-2xl tracking-wide">Historial</h2>
+      <h2 id="historial" className="mb-2 scroll-mt-4 font-display text-2xl tracking-wide">Historial{moneda ? (moneda === "ARS" ? " en pesos" : " en dólares") : ""}</h2>
+      {moneda && (
+        <p className="mb-2 text-sm text-soft">
+          Lo que suma y lo que resta en {moneda === "ARS" ? "pesos" : "dólares"}: así se llega al saldo ·{" "}
+          <Link href="/caja/fuerte#historial" className="font-medium text-rose-deep hover:underline">
+            Ver todo
+          </Link>
+        </p>
+      )}
       <div className="space-y-2">
         {historial.map((h, i) =>
           "m" in h && h.m ? (
@@ -213,6 +233,7 @@ export default async function CajaFuertePage({ searchParams }: { searchParams: P
           </Card>
         )}
       </div>
+      <IrAlDetalle />
     </div>
   );
 }

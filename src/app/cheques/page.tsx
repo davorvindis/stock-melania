@@ -8,6 +8,7 @@ import {
 import { crearCheque, editarCheque, cambiarEstadoCheque } from "@/lib/cheques-actions";
 import { fmtMoney, fmtDate } from "@/lib/types";
 import { SubmitButton } from "@/components/submit-button";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
 import { Card, Flash, PageTitle, Stat, input, label, button, th, td } from "@/components/ui";
 import { CHART } from "@/components/charts";
 
@@ -18,6 +19,13 @@ const COLOR: Record<"PAGADO" | "PENDIENTE" | "PROPUESTO", string> = {
   PENDIENTE: CHART.out,
   PROPUESTO: "#D9A19C",
 };
+
+const DETALLES = {
+  reservar: "Fondos a reservar",
+  mes: "Resta debitar este mes",
+  proximo: "Próximo débito",
+  vencidos: "Vencidos sin marcar",
+} as const;
 
 const BADGE: Record<EstadoCheque, string> = {
   PENDIENTE: "bg-amber-50 text-amber-800 border-amber-200",
@@ -40,7 +48,7 @@ function Badge({ e }: { e: EstadoCheque }) {
 export default async function Cheques({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; mes?: string; ver?: string; editar?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; mes?: string; ver?: string; editar?: string; det?: string }>;
 }) {
   await requireSection("cheques");
   const sp = await searchParams;
@@ -49,15 +57,18 @@ export default async function Cheques({
   const mesHoy = mesDe(hoy);
   const mesSel = sp.mes && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : mesHoy;
   const verTodos = sp.ver === "todos";
+  // detalle de las tarjetas de arriba: la lista, solo con los cheques que cuenta cada una
+  const det = sp.det && sp.det in DETALLES ? (sp.det as keyof typeof DETALLES) : null;
   const editando = sp.editar ? cheques.find((c) => c.id === sp.editar) : undefined;
   const qs = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const base = { mes: mesSel !== mesHoy ? mesSel : undefined, ver: verTodos ? "todos" : undefined, ...extra };
+    const base = { mes: mesSel !== mesHoy ? mesSel : undefined, ver: verTodos ? "todos" : undefined, det: det ?? undefined, ...extra };
     for (const [k, v] of Object.entries(base)) if (v) p.set(k, v);
     const s = p.toString();
     return s ? `/cheques?${s}` : "/cheques";
   };
   const back = qs({});
+  const verDet = (d: keyof typeof DETALLES) => `${qs({ det: d, ver: undefined })}#lista-cheques`;
 
   const pendientes = cheques.filter(aReservar);
   const totalReservar = pendientes.reduce((s, c) => s + c.amount, 0);
@@ -67,7 +78,8 @@ export default async function Cheques({
   const proximoDia = proximo ? pendientes.filter((c) => c.due_date === proximo.due_date) : [];
   const resumen = resumenPorMes(cheques);
   const beneficiarios = [...new Set(resumen.flatMap((r) => [...r.porBeneficiario.keys()]))].sort();
-  const lista = (verTodos ? cheques : cheques.filter((c) => aReservar(c) || mesDe(c.due_date) >= mesHoy))
+  const deTarjeta = { reservar: pendientes, mes: delMesHoy, proximo: proximoDia, vencidos };
+  const lista = (det ? deTarjeta[det] : verTodos ? cheques : cheques.filter((c) => aReservar(c) || mesDe(c.due_date) >= mesHoy))
     .slice()
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
 
@@ -87,11 +99,13 @@ export default async function Cheques({
       )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Fondos a reservar" value={corto(totalReservar)} hint={`${pendientes.length} cheque(s) pendientes o propuestos`} />
+        <Stat label="Fondos a reservar" value={corto(totalReservar)} hint={`${pendientes.length} cheque(s) pendientes o propuestos`} href={pendientes.length ? verDet("reservar") : undefined} activa={det === "reservar"} />
         <Stat
           label={`Resta debitar en ${mesLargo(mesHoy).split(" ")[0]}`}
           value={corto(delMesHoy.reduce((s, c) => s + c.amount, 0))}
           hint={delMesHoy.length ? `${delMesHoy.length} cheque(s)` : "Nada más este mes"}
+          href={delMesHoy.length ? verDet("mes") : undefined}
+          activa={det === "mes"}
         />
         <Stat
           label="Próximo débito"
@@ -103,12 +117,16 @@ export default async function Cheques({
                 }`
               : "No hay cheques por debitar"
           }
+          href={proximo ? verDet("proximo") : undefined}
+          activa={det === "proximo"}
         />
         <Stat
           label="Vencidos sin marcar"
           value={vencidos.length}
           alert={vencidos.length > 0}
           hint={vencidos.length ? "Revisar si se debitaron" : "Todo al día"}
+          href={vencidos.length ? verDet("vencidos") : undefined}
+          activa={det === "vencidos"}
         />
       </div>
 
@@ -181,10 +199,16 @@ export default async function Cheques({
         )}
       </Card>
 
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">{verTodos ? "Todos los cheques" : "Cheques pendientes y de este mes en adelante"}</h2>
-        <Link href={qs({ ver: verTodos ? undefined : "todos" })} className="text-sm font-medium text-rose-deep hover:underline">
-          {verTodos ? "Ver solo pendientes" : "Ver todos (incluye pagados y anulados) →"}
+      <div id="lista-cheques" className="mb-2 flex scroll-mt-4 flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">
+          {det
+            ? `${DETALLES[det]}: ${lista.length} cheque(s) · ${fmtMoney(lista.reduce((s, c) => s + c.amount, 0))}`
+            : verTodos
+              ? "Todos los cheques"
+              : "Cheques pendientes y de este mes en adelante"}
+        </h2>
+        <Link href={det ? qs({ det: undefined }) : qs({ ver: verTodos ? undefined : "todos" })} className="text-sm font-medium text-rose-deep hover:underline">
+          {det ? "Ver toda la lista" : verTodos ? "Ver solo pendientes" : "Ver todos (incluye pagados y anulados) →"}
         </Link>
       </div>
       {lista.length === 0 ? (
@@ -245,6 +269,7 @@ export default async function Cheques({
           </Card>
         </>
       )}
+      <IrAlDetalle />
     </div>
   );
 }

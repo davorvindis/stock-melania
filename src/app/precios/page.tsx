@@ -11,14 +11,15 @@ import {
   getItemsPrecio,
   hoyAR,
   pct,
-  subaCostoDesde,
+  detalleSubaCosto,
   vigenteEn,
 } from "@/lib/precios";
 import { editarCambioPrecio, eliminarCambioPrecio, guardarCondicionesMayoristas, guardarItemPrecio, traerPreciosWixAhora } from "@/lib/precios-actions";
 import { QUIEN_WIX, ultimaLecturaWix } from "@/lib/precios-wix";
 import { nombreMes } from "@/lib/compras";
 import { fmtDate } from "@/lib/types";
-import { Card, Flash, PageTitle, input, label, th, td } from "@/components/ui";
+import { IrAlDetalle } from "@/components/ir-al-detalle";
+import { Card, Flash, PageTitle, Stat, input, label, th, td } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActualizarPrecios } from "@/components/actualizar-precios";
 
@@ -37,6 +38,8 @@ type SP = {
   anio?: string;
   canal?: string;
   editar?: string;
+  ver?: string;
+  fecha?: string;
 };
 
 const pesos = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n).toLocaleString("es-AR")}`);
@@ -83,7 +86,8 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
     .filter((i) => i.active)
     .map((i) => {
       const a = analizar(porItem.get(i.id) ?? [], hoy);
-      return { ...i, ...a, subaCosto: i.product_id ? subaCostoDesde(costos.get(i.product_id), a.ultimaSuba) : null };
+      const detalleCosto = i.product_id ? detalleSubaCosto(costos.get(i.product_id), a.ultimaSuba) : null;
+      return { ...i, ...a, detalleCosto, subaCosto: detalleCosto?.pct ?? null };
     });
   // búsqueda sin importar mayúsculas ni acentos, por cada palabra ("serum hidra" encuentra "Serum Hidraluxe")
   const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -96,8 +100,17 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
   if (sp.antig) lista = lista.filter((f) => (f.diasDesdeSuba ?? 0) >= Number(sp.antig) * 30);
 
   const ultimaActualizacion = cambios.filter((c) => c.effective_date <= hoy).at(-1)?.effective_date ?? null;
-  const viejos = filas.filter((f) => f.lista != null && (f.diasDesdeSuba ?? 0) >= 120).length;
-  const costoMasQuePrecio = filas.filter((f) => f.subaCosto != null && f.subaCosto > 0.5).length;
+  const conPrecio = filas.filter((f) => f.lista != null);
+  const viejos = conPrecio.filter((f) => (f.diasDesdeSuba ?? 0) >= 120);
+  const costoSubio = filas.filter((f) => f.subaCosto != null && f.subaCosto > 0.5);
+  // detalle de las tarjetas de arriba: la misma lista, solo con lo que cuenta cada una
+  const ver = vista === "lista" && ["precio", "viejos", "costo"].includes(sp.ver ?? "") ? sp.ver! : null;
+  if (ver) {
+    const ids = new Set((ver === "precio" ? conPrecio : ver === "viejos" ? viejos : costoSubio).map((f) => f.id));
+    lista = lista.filter((f) => ids.has(f.id));
+    if (ver === "viejos") lista = [...lista].sort((a, b) => (b.diasDesdeSuba ?? 0) - (a.diasDesdeSuba ?? 0));
+    if (ver === "costo") lista = [...lista].sort((a, b) => (b.subaCosto ?? 0) - (a.subaCosto ?? 0));
+  }
   const productosSistema = productos.filter((p) => p.active).sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   // historial con filtros
@@ -106,6 +119,7 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
   if (sp.canal) historial = historial.filter((c) => c.channel === sp.canal);
   if (sp.anio) historial = historial.filter((c) => c.effective_date.startsWith(sp.anio!));
   if (sp.mes) historial = historial.filter((c) => c.effective_date.startsWith(sp.mes!));
+  if (sp.fecha) historial = historial.filter((c) => c.effective_date.slice(0, 10) === sp.fecha);
   if (palabras.length && vista === "historial") historial = historial.filter((c) => coincide(nombreItem.get(c.item_id)?.name));
   const anios = [...new Set(cambios.map((c) => c.effective_date.slice(0, 4)))].sort().reverse();
   const meses = [...new Set(cambios.map((c) => c.effective_date.slice(0, 7)))].sort().reverse();
@@ -151,28 +165,38 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
-          <div className="text-sm text-soft">Última actualización</div>
-          <div className="mt-1 font-display text-3xl leading-none">{ultimaActualizacion ? fmtDate(ultimaActualizacion) : "—"}</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-soft">Productos con precio</div>
-          <div className="mt-1 font-display text-3xl leading-none">{filas.filter((f) => f.lista != null).length}</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-soft">Sin subir hace 4 meses o más</div>
-          <div className={`mt-1 font-display text-3xl leading-none ${viejos ? "text-amber-700" : ""}`}>{viejos}</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-soft">Subió el costo desde su última suba</div>
-          <div className={`mt-1 font-display text-3xl leading-none ${costoMasQuePrecio ? "text-red-700" : ""}`}>{costoMasQuePrecio}</div>
-        </Card>
+        <Stat
+          chico
+          label="Última actualización"
+          value={ultimaActualizacion ? fmtDate(ultimaActualizacion) : "—"}
+          hint={ultimaActualizacion ? `${cambios.filter((c) => c.effective_date === ultimaActualizacion).length} cambio(s) ese día` : undefined}
+          href={ultimaActualizacion ? `/precios?vista=historial&fecha=${ultimaActualizacion.slice(0, 10)}#detalle` : undefined}
+          activa={vista === "historial" && !!sp.fecha && sp.fecha === ultimaActualizacion?.slice(0, 10)}
+        />
+        <Stat chico label="Productos con precio" value={conPrecio.length} href="/precios?vista=lista&ver=precio#detalle" activa={ver === "precio"} />
+        <Stat
+          chico
+          label="Sin subir hace 4 meses o más"
+          value={viejos.length}
+          tono={viejos.length ? "text-amber-700" : undefined}
+          href={viejos.length ? "/precios?vista=lista&ver=viejos#detalle" : undefined}
+          activa={ver === "viejos"}
+        />
+        <Stat
+          chico
+          label="Subió el costo desde su última suba"
+          value={costoSubio.length}
+          alert={costoSubio.length > 0}
+          href={costoSubio.length ? "/precios?vista=lista&ver=costo#detalle" : undefined}
+          activa={ver === "costo"}
+        />
       </div>
 
       {vista === "lista" && (
         <>
           <form method="get" className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <input type="hidden" name="vista" value="lista" />
+            {ver && <input type="hidden" name="ver" value={ver} />}
             <input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar producto…" className={input} />
             <select name="cat" defaultValue={sp.cat ?? ""} aria-label="Categoría" className={input}>
               <option value="">Todas las categorías</option>
@@ -197,6 +221,20 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
             </button>
           </form>
 
+          <div id="detalle" className="scroll-mt-4" />
+          {ver && (
+            <p className="mb-3 rounded-lg bg-blush-100 px-3 py-2 text-sm">
+              <b>
+                {ver === "precio" ? "Productos con precio" : ver === "viejos" ? "Sin subir de precio hace 4 meses o más" : "Subió el costo desde la última suba de precio"}: {lista.length}
+              </b>
+              {ver === "viejos" && " · primero los que hace más que no suben"}
+              {ver === "costo" && " · primero los que más subieron. Debajo de cada producto, el costo del mes de esa suba y el último cargado (sin IVA)"}
+              {" · "}
+              <Link href="/precios?vista=lista" className="font-medium text-rose-deep hover:underline">
+                Ver todos
+              </Link>
+            </p>
+          )}
           <Card className="mb-4">
             <p className="mb-2 text-xs text-soft">
               <b>Mayorista</b>: precio con cada descuento sobre la lista
@@ -244,6 +282,12 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
                             </>
                           )}
                         </span>
+                        {ver === "costo" && f.detalleCosto && (
+                          <span className="mt-1 block text-xs">
+                            Costo {pesos(f.detalleCosto.base.total)} ({nombreMes(f.detalleCosto.base.period)}) → <b>{pesos(f.detalleCosto.ultimo.total)}</b> ({nombreMes(f.detalleCosto.ultimo.period)}){" "}
+                            <b className="text-red-700">{fmtPct(f.subaCosto)}</b>
+                          </span>
+                        )}
                       </td>
                       <td className={`${td} whitespace-nowrap font-semibold`}>{pesos(f.lista)}</td>
                       <td className={`${td} whitespace-nowrap ${f.oferta ? "text-rose-deep" : "text-soft"}`}>{pesos(f.oferta)}</td>
@@ -260,7 +304,9 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
                       </td>
                       <td className={`${td} whitespace-nowrap ${(f.diasDesdeSuba ?? 0) >= 120 ? "font-medium text-amber-700" : ""}`}>{hace(f.diasDesdeSuba)}</td>
                       <td className={td}>{fmtPct(f.pct12m)}</td>
-                      <td className={`${td} ${f.subaCosto != null && f.subaCosto > 0.5 ? "font-semibold text-red-700" : "text-soft"}`}>{fmtPct(f.subaCosto)}</td>
+                      <td className={`${td} ${f.subaCosto != null && f.subaCosto > 0.5 ? "font-semibold text-red-700" : "text-soft"}`}>
+                        {fmtPct(f.subaCosto)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -423,8 +469,8 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
               Filtrar
             </button>
           </form>
-          <p className="mb-3 text-sm text-soft">
-            {historial.length} cambio(s) ·{" "}
+          <p id="detalle" className="mb-3 scroll-mt-4 text-sm text-soft">
+            {historial.length} cambio(s){sp.fecha && /^\d{4}-\d{2}-\d{2}$/.test(sp.fecha) ? ` del ${fmtDate(sp.fecha)}` : ""} ·{" "}
             <Link href="/precios?vista=historial" className="font-medium text-rose-deep hover:underline">
               Limpiar filtros
             </Link>
@@ -508,6 +554,7 @@ export default async function Precios({ searchParams }: { searchParams: Promise<
           }))}
         />
       )}
+      <IrAlDetalle />
     </div>
   );
 }

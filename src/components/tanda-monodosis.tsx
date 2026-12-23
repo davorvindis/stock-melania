@@ -16,13 +16,14 @@ export function AvisoTopeMonodosis({ r }: { r: ResumenTanda }) {
   );
 }
 
-function Dato({ titulo, valor, detalle, color = "text-ink" }: { titulo: string; valor: number; detalle: React.ReactNode; color?: string }) {
+function Dato({ titulo, valor, detalle, color = "text-ink", href }: { titulo: string; valor: number; detalle: React.ReactNode; color?: string; href?: string }) {
   return (
-    <div className="rounded-lg border border-line p-3">
+    <a href={href} className={`block rounded-lg border border-line p-3 ${href ? "hover:border-blush" : ""}`}>
       <div className="text-xs font-medium text-soft">{titulo}</div>
       <div className={`font-display text-4xl leading-none ${color}`}>{fmtQty(valor)}</div>
       <div className="mt-1 text-xs text-soft">{detalle}</div>
-    </div>
+      {href && <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>}
+    </a>
   );
 }
 
@@ -92,7 +93,7 @@ function PreventasSinEntrega({ r }: { r: ResumenTanda }) {
       </div>
       {n > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs font-medium text-rose-deep hover:underline">Ver detalle</summary>
+          <summary className="cursor-pointer text-xs font-medium text-rose-deep hover:underline">Ver las {n} sin entregar</summary>
           <div className="mt-2 max-h-72 overflow-y-auto">
             <table className="w-full text-xs">
               <thead>
@@ -119,6 +120,36 @@ function PreventasSinEntrega({ r }: { r: ResumenTanda }) {
           <p className="mt-1 text-[11px] text-soft">Ordenadas de la más vieja a la más nueva. Cuando reciben algo pasan a parciales y salen de esta lista.</p>
         </details>
       )}
+      {r.parciales.length > 0 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-xs font-medium text-rose-deep hover:underline">Ver las {r.parciales.length} parciales</summary>
+          <div className="mt-2 max-h-72 overflow-y-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-line text-left text-soft">
+                  <th className="py-1 pr-2 font-semibold">Cliente</th>
+                  <th className="py-1 pr-2 text-right font-semibold">Pidió</th>
+                  <th className="py-1 pr-2 text-right font-semibold">Entregado</th>
+                  <th className="py-1 text-right font-semibold">Falta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.parciales.map((x) => (
+                  <tr key={x.id} className="border-b border-blush-100">
+                    <td className="py-1 pr-2">
+                      {x.cliente} <span className="text-soft">· {fecha(x.fecha)}</span>
+                    </td>
+                    <td className="py-1 pr-2 text-right whitespace-nowrap">{fmtQty(x.cantidad)}</td>
+                    <td className="py-1 pr-2 text-right whitespace-nowrap text-emerald-700">{fmtQty(x.entregado)}</td>
+                    <td className="py-1 text-right font-medium whitespace-nowrap text-red-700">{fmtQty(x.cantidad - x.entregado)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-[11px] text-soft">Primero las que menos recibieron en proporción a lo que pidieron.</p>
+        </details>
+      )}
     </div>
   );
 }
@@ -137,7 +168,8 @@ export function AvanceEntregasMonodosis({ r }: { r: ResumenTanda }) {
 }
 
 // tarjeta del Dashboard: la tanda de 120.000 pares separada por estado
-export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
+export function TarjetaTandaMonodosis({ r, veStock = false }: { r: ResumenTanda; veStock?: boolean }) {
+  const q = encodeURIComponent(TANDA_MONODOSIS.nombre);
   const pct = (n: number) => `${Math.min(100, (n / r.total) * 100)}%`;
   const cerca = !r.llegoAlTope && r.restanPreventa <= 2_000;
   return (
@@ -171,6 +203,7 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
         <Dato
           titulo="Vendidas, pendientes de entrega"
           valor={r.pendienteEntrega}
+          href={`/preventa?q=${q}&orden=falta#lista`}
           detalle={
             <>
               {fmtQty(r.preventaPendiente)} de preventas · {fmtQty(r.pedidosWeb)} de pedidos web sin armar
@@ -191,6 +224,7 @@ export function TarjetaTandaMonodosis({ r }: { r: ResumenTanda }) {
           titulo="Stock disponible con sticker"
           valor={r.stockConSticker}
           color="text-emerald-800"
+          href={veStock ? `/stock?q=${q}&ubicacion=venta&vista=lote` : undefined}
           detalle={
             <>
               {fmtQty(r.apartadoPreventa)} apartadas para preventa · {fmtQty(r.pedidosWeb)} para pedidos web ·{" "}

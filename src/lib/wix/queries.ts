@@ -238,12 +238,14 @@ export type EventoRow = {
   error: string | null;
 };
 
-export async function getEventosWix(limite = 60): Promise<EventoRow[]> {
-  const { data, error } = await db()
+export async function getEventosWix(limite = 60, estados?: string[]): Promise<EventoRow[]> {
+  let q = db()
     .from("integration_events")
     .select("id, event_id, event_type, entity_id, source, received_at, processed_at, status, attempts, result, error")
     .order("received_at", { ascending: false })
     .limit(limite);
+  if (estados) q = q.in("status", estados);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
   return (data ?? []) as EventoRow[];
 }

@@ -27,6 +27,7 @@ export function TarjetaPedidosListos({ r }: { r: ResumenListos }) {
           ) : (
             r.retiro.total > 0 && <div className="mt-1 text-xs text-emerald-800">Todas las clientas avisadas</div>
           )}
+          <div className="mt-1 text-xs font-medium text-rose-deep">Ver detalle →</div>
         </Link>
         <div className="rounded-lg border border-line bg-white p-3">
           <div className="font-display text-3xl leading-none">{r.envio.total}</div>
