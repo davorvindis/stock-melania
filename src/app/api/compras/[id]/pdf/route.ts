@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!user || !can(user, "compras")) return new Response("No autorizado", { status: 401 });
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Inválido", { status: 400 });
-  const datos = (await req.json().catch(() => ({}))) as { precios?: unknown; observaciones?: unknown };
+  const datos = (await req.json().catch(() => ({}))) as { precios?: unknown; entrega?: unknown; observaciones?: unknown };
   const orden = await getOrden(id);
   if (!orden) return new Response("Orden inexistente", { status: 404 });
   if (orden.status === "CANCELADA") return new Response("La orden está cancelada", { status: 409 });
@@ -28,7 +28,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (prov.error) return new Response("No se pudo leer el proveedor", { status: 500 });
   const bytes = await armarOrdenPdf(
     { ...orden, supplier: prov.data as DatosOrdenPdf["supplier"] },
-    { precios: datos.precios === true, observaciones: typeof datos.observaciones === "string" ? datos.observaciones.slice(0, 2000) : "" },
+    {
+      precios: datos.precios === true,
+      entrega: typeof datos.entrega === "string" ? datos.entrega.slice(0, 300) : "",
+      observaciones: typeof datos.observaciones === "string" ? datos.observaciones.slice(0, 2000) : "",
+    },
     await logo(req)
   );
   return new Response(new Uint8Array(bytes), {

@@ -32,7 +32,7 @@ export function nombreArchivoOrden(o: { id: string; order_date: string; supplier
 
 export async function armarOrdenPdf(
   o: DatosOrdenPdf,
-  op: { precios: boolean; observaciones: string },
+  op: { precios: boolean; entrega: string; observaciones: string },
   logoPng: Uint8Array | null
 ): Promise<Uint8Array> {
   const ref = refOrden(o);
@@ -102,13 +102,22 @@ export async function armarOrdenPdf(
     M,
     col2 - M - 20
   );
-  const yComp = bloque("COMPRADOR", ["Marrudi SRL", "Melania Professional", "Responsable Inscripto"], col2, W - M - col2);
+  const yComp = bloque("COMPRADOR", ["Marrudi SRL", "Melania Professional", "CUIT 33-71598683-9", "Responsable Inscripto"], col2, W - M - col2);
   y = Math.min(yProv, yComp) - 10;
   if (o.expected_date) {
     texto("Entrega estimada:", M, 10, neg);
     texto(fmtDate(o.expected_date), M + 95, 10);
-    y -= 24;
+    y -= 16;
   }
+  if (op.entrega.trim()) {
+    texto("Entregar en:", M, 10, neg);
+    for (const f of renglones(op.entrega, reg, 10, W - 2 * M - 95)) {
+      texto(f, M + 95, 10);
+      y -= 13;
+    }
+    y -= 3;
+  }
+  y -= 8;
 
   // ítems
   const xCant = op.precios ? 335 : W - M - 8; // las columnas numéricas van alineadas a la derecha
